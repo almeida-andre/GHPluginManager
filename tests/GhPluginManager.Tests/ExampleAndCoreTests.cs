@@ -165,7 +165,7 @@ namespace Grid.GhPluginManager.Tests
                 Profile back = store.Load().Single();
                 ProfileDiff diff = ProfileLogic.Compare(back, new[] { a, b });
 
-                Assert.Equal("3 plug-ins (1 on) · 2026-12-10 09:00", back.Summary);
+                Assert.Equal("3 plug-ins · Rhino 9 · 2026-12-10 09:00", back.Summary);
                 Assert.Equal(2, diff.Matched);
                 Assert.Equal(1, diff.NotInstalled);
                 Assert.Equal("a", diff.Changes.Single().Entry.Key);

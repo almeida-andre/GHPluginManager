@@ -65,6 +65,17 @@ namespace Grid.GhPluginManager.UI
                 Start(url, null);
         }
 
+        void DeleteProfile_Click(object sender, RoutedEventArgs e)
+        {
+            var vm = (MainViewModel)DataContext;
+            var profile = vm.SelectedProfile;
+            if (profile == null)
+                return;
+            if (MessageBox.Show(this, "Delete the profile \"" + profile.Name + "\"?", "GH Plug-in Manager",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                vm.DeleteSelectedProfile();
+        }
+
         void SearchFood4Rhino_Click(object sender, RoutedEventArgs e)
         {
             string url = RowOf(sender)?.Food4RhinoSearch;

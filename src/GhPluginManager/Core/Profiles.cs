@@ -18,8 +18,11 @@ namespace Grid.GhPluginManager.Core
 
         public int OnCount => Items.Count(i => i.On);
 
-        /// <summary>"12 plug-ins (8 on) · 2026-11-11 10:15".</summary>
-        public string Summary => Items.Count + (Items.Count == 1 ? " plug-in" : " plug-ins") + " (" + OnCount + " on) · " + Saved;
+        public int PluginCount => Items.Select(i => i.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+        /// <summary>"12 plug-ins · Rhino 7 9 · 2026-11-11 10:15".</summary>
+        public string Summary => PluginCount + (PluginCount == 1 ? " plug-in" : " plug-ins") + " · Rhino "
+                                 + string.Join(" ", Items.Select(i => i.Rhino).Distinct().OrderBy(r => r)) + " · " + Saved;
     }
 
     [DataContract]
@@ -55,8 +58,65 @@ namespace Grid.GhPluginManager.Core
         public int NotInstalled { get; set; }
     }
 
+    /// <summary>What loading a profile stages: the wanted state of each cell it names, compared with what the window shows.</summary>
+    public sealed class ProfileLoad
+    {
+        /// <summary>
+        /// Cells whose shown state (pending first, then disk) differs from the profile, with the profile's state. Cells
+        /// that already match are left alone, so a partly-off plug-in saved as "on" stays partly off.
+        /// </summary>
+        public List<StagedChange> Wanted { get; } = new List<StagedChange>();
+
+        public int Changed => Wanted.Count;
+
+        /// <summary>Cells that differ but cannot be switched (file missing, nothing to mark).</summary>
+        public int Locked { get; set; }
+
+        /// <summary>Items for a plug-in or Rhino version not installed now.</summary>
+        public int NotInstalled { get; set; }
+    }
+
     public static class ProfileLogic
     {
+        /// <summary>
+        /// The state the window shows for each switchable cell of these plug-ins, in these Rhino versions: a pending
+        /// change first, then the state on disk (partly off counts as on).
+        /// </summary>
+        public static IEnumerable<StagedChange> ShownStates(IEnumerable<PluginEntry> entries, IReadOnlyCollection<int> rhinos,
+            Func<PluginEntry, int, bool?> pending)
+        {
+            foreach (PluginEntry e in entries)
+                foreach (int rhino in e.Rhinos.Where(r => rhinos.Contains(r) && e.CanToggle(r)))
+                    yield return new StagedChange(e, rhino, pending(e, rhino) ?? e.IsOn(rhino));
+        }
+
+        /// <summary>What loading <paramref name="profile"/> stages. Plug-ins and Rhino versions it does not name are not touched.</summary>
+        public static ProfileLoad Load(Profile profile, IEnumerable<PluginEntry> entries, Func<PluginEntry, int, bool?> pending)
+        {
+            var byKey = new Dictionary<string, PluginEntry>(StringComparer.OrdinalIgnoreCase);
+            foreach (PluginEntry e in entries)
+                byKey[e.Key] = e;
+            var load = new ProfileLoad();
+            foreach (ProfileItem item in profile.Items)
+            {
+                if (!byKey.TryGetValue(item.Key, out PluginEntry entry) || !entry.Rhinos.Contains(item.Rhino))
+                {
+                    load.NotInstalled++;
+                    continue;
+                }
+                bool shown = pending(entry, item.Rhino) ?? entry.IsOn(item.Rhino);
+                if (!entry.CanToggle(item.Rhino))
+                {
+                    if (shown != item.On)
+                        load.Locked++;
+                    continue;
+                }
+                if (shown != item.On)
+                    load.Wanted.Add(new StagedChange(entry, item.Rhino, item.On));
+            }
+            return load;
+        }
+
         /// <summary>A profile with the given on/off state of each plug-in per Rhino version (what the switches show).</summary>
         public static Profile Capture(string name, IEnumerable<StagedChange> states, DateTime now)
         {

@@ -115,6 +115,12 @@ namespace Grid.GhPluginManager.UI
             Discard = new RelayCommand(_ => DiscardChanges(), _ => PendingCount > 0);
             DismissReport = new RelayCommand(_ => ReportTitle = null);
             CheckUpdates = new RelayCommand(_ => StartUpdateCheck(true), _ => !_checking && _host.Updates != null);
+            SaveProfile = new RelayCommand(_ => SaveNewProfile());
+            UpdateProfile = new RelayCommand(_ => UpdateSelectedProfile(), _ => SelectedProfile != null);
+            RenameProfile = new RelayCommand(_ => RenameSelectedProfile(), _ => SelectedProfile != null);
+            ApplyProfile = new RelayCommand(_ => StageSelectedProfile(), _ => SelectedProfile != null);
+            Profiles.CollectionChanged += (s, e) => Raise(nameof(HasNoProfiles));
+            LoadProfiles();
             Load();
             // At most once a day on its own: only names not asked in the last 24 hours.
             if (_host.Updates != null && _host.Updates.AnyStale(YakNames()))
@@ -406,6 +412,209 @@ namespace Grid.GhPluginManager.UI
                 case StateFilter.Attention: if (!r.NeedsAttention) return false; break;
             }
             return TextFilter.Matches(_search, e.Name, e.Authors, e.Location, e.YakName, e.Description, e.Guid);
+        }
+
+        // ---------------------------------------------------------------- profiles
+
+        bool _showProfiles = true;
+        Profile _selectedProfile;
+        string _profileName = "";
+
+        public ICommand SaveProfile { get; }
+        public ICommand UpdateProfile { get; }
+        public ICommand RenameProfile { get; }
+        public ICommand ApplyProfile { get; }
+
+        public ObservableCollection<Profile> Profiles { get; } = new ObservableCollection<Profile>();
+
+        public bool ShowProfiles
+        {
+            get => _showProfiles;
+            set => Set(ref _showProfiles, value);
+        }
+
+        public Profile SelectedProfile
+        {
+            get => _selectedProfile;
+            set
+            {
+                if (Set(ref _selectedProfile, value))
+                    Raise(nameof(HasSelectedProfile));
+            }
+        }
+
+        public bool HasSelectedProfile => _selectedProfile != null;
+        public bool HasNoProfiles => Profiles.Count == 0;
+
+        /// <summary>Name typed for Save as new and Rename.</summary>
+        public string ProfileName
+        {
+            get => _profileName;
+            set => Set(ref _profileName, value ?? "");
+        }
+
+        void LoadProfiles()
+        {
+            Profiles.Clear();
+            try
+            {
+                foreach (Profile p in _host.Profiles.Load())
+                    Profiles.Add(p);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException
+                                       || ex is System.Runtime.Serialization.SerializationException)
+            {
+                Status = "Profiles could not be read (" + _host.Profiles.File + "): " + ex.Message;
+            }
+        }
+
+        void StoreProfiles(string done)
+        {
+            try
+            {
+                _host.Profiles.Save(Profiles);
+                Status = done;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                Status = "Profiles could not be saved: " + ex.Message;
+            }
+        }
+
+        Dictionary<PluginEntry, PluginRow> RowsByEntry() => Rows.ToDictionary(r => r.Entry);
+
+        /// <summary>Each switchable cell of the rows shown, in the Rhino versions chosen, as the window shows it.</summary>
+        List<StagedChange> ShownStates()
+        {
+            Dictionary<PluginEntry, PluginRow> rows = RowsByEntry();
+            return ProfileLogic.ShownStates(Shown.Cast<PluginRow>().Select(r => r.Entry), ChosenRhinos(),
+                (e, rhino) => rows[e].PendingFor(rhino)).ToList();
+        }
+
+        void SaveNewProfile()
+        {
+            string name = ProfileName.Trim();
+            if (name.Length == 0)
+            {
+                Status = "Type a name for the new profile first.";
+                return;
+            }
+            if (Profiles.Any(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                Status = "A profile named \"" + name + "\" already exists: select it and click Update to replace it.";
+                return;
+            }
+            List<StagedChange> states = ShownStates();
+            if (states.Count == 0)
+            {
+                Status = "No plug-ins are shown: a profile saves the on/off state of the rows shown.";
+                return;
+            }
+            Profile profile = ProfileLogic.Capture(name, states, DateTime.Now);
+            InsertSorted(profile);
+            SelectedProfile = profile;
+            ProfileName = "";
+            StoreProfiles("Profile \"" + name + "\" saved: " + Describe(profile) + ".");
+        }
+
+        void UpdateSelectedProfile()
+        {
+            Profile old = SelectedProfile;
+            if (old == null)
+                return;
+            List<StagedChange> states = ShownStates();
+            if (states.Count == 0)
+            {
+                Status = "No plug-ins are shown: a profile saves the on/off state of the rows shown.";
+                return;
+            }
+            Profile profile = ProfileLogic.Capture(old.Name, states, DateTime.Now);
+            Profiles[Profiles.IndexOf(old)] = profile;
+            SelectedProfile = profile;
+            StoreProfiles("Profile \"" + profile.Name + "\" updated: " + Describe(profile) + ".");
+        }
+
+        /// <summary>"14 plug-ins in Rhino 7 and 9 (9 on)".</summary>
+        static string Describe(Profile p)
+        {
+            int plugins = p.Items.Select(i => i.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            List<int> rhinos = p.Items.Select(i => i.Rhino).Distinct().OrderBy(r => r).ToList();
+            return plugins + (plugins == 1 ? " plug-in" : " plug-ins") + " in Rhino " + string.Join(" and ", rhinos)
+                   + " (" + p.OnCount + " of " + p.Items.Count + " on)";
+        }
+
+        void RenameSelectedProfile()
+        {
+            Profile profile = SelectedProfile;
+            string name = ProfileName.Trim();
+            if (profile == null)
+                return;
+            if (name.Length == 0)
+            {
+                Status = "Type the new name in the box first.";
+                return;
+            }
+            if (Profiles.Any(p => p != profile && string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                Status = "A profile named \"" + name + "\" already exists.";
+                return;
+            }
+            string oldName = profile.Name;
+            profile.Name = name;
+            Profiles.Remove(profile);
+            InsertSorted(profile);
+            SelectedProfile = profile;
+            ProfileName = "";
+            StoreProfiles("Profile \"" + oldName + "\" renamed to \"" + name + "\".");
+        }
+
+        /// <summary>The window asks for confirmation before calling this.</summary>
+        public void DeleteSelectedProfile()
+        {
+            Profile profile = SelectedProfile;
+            if (profile == null)
+                return;
+            Profiles.Remove(profile);
+            SelectedProfile = null;
+            StoreProfiles("Profile \"" + profile.Name + "\" deleted.");
+        }
+
+        /// <summary>Stages the profile's states (writes nothing until Apply).</summary>
+        public void StageSelectedProfile()
+        {
+            Profile profile = SelectedProfile;
+            if (profile == null)
+                return;
+            Dictionary<PluginEntry, PluginRow> rows = RowsByEntry();
+            ProfileLoad load = ProfileLogic.Load(profile, Rows.Select(r => r.Entry), (e, rhino) => rows[e].PendingFor(rhino));
+            _batch = true;
+            try
+            {
+                foreach (StagedChange c in load.Wanted)
+                    rows[c.Entry].Stage(c.Rhino, c.TurnOn);
+            }
+            finally
+            {
+                _batch = false;
+            }
+            RaiseCounts();
+            Update();
+            string text = "Profile \"" + profile.Name + "\": "
+                + (load.Changed == 0 ? "nothing to change"
+                    : load.Changed + (load.Changed == 1 ? " change" : " changes") + " staged. Review, then Apply");
+            if (load.NotInstalled > 0)
+                text += " · " + load.NotInstalled + " of its items are not installed now";
+            if (load.Locked > 0)
+                text += " · " + load.Locked + " could not be switched";
+            Status = text + ".";
+        }
+
+        void InsertSorted(Profile profile)
+        {
+            int i = 0;
+            while (i < Profiles.Count && string.Compare(Profiles[i].Name, profile.Name, StringComparison.CurrentCultureIgnoreCase) < 0)
+                i++;
+            Profiles.Insert(i, profile);
         }
 
         void StagedChanged()

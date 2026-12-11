@@ -79,6 +79,21 @@ namespace Grid.GhPluginManager.Sandbox
             new Scenario("last-session", m => m.LastSession().Host(), (vm, w) =>
                 vm.StateOption = vm.StateOptions.Single(o => o.Value == StateFilter.Attention)),
 
+            // Two saved profiles; "Teaching" is loaded: its two differences are staged (nothing written).
+            new Scenario("profiles", m => m.Host(), (vm, w) =>
+            {
+                vm.ProfileName = "As installed";
+                vm.SaveProfile.Execute(null);
+                Stage(vm, "Heron", 9, true);
+                Stage(vm, "Human", 7, false);
+                vm.ProfileName = "Teaching";
+                vm.SaveProfile.Execute(null);
+                vm.Discard.Execute(null);
+                vm.SelectedProfile = vm.Profiles.Single(p => p.Name == "Teaching");
+                vm.StageSelectedProfile();
+                vm.StateOption = vm.StateOptions.Single(o => o.Value == StateFilter.Pending);
+            }),
+
             new Scenario("narrow", m => m.Host(), (vm, w) =>
             {
                 w.Width = w.MinWidth;

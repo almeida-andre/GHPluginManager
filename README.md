@@ -31,6 +31,17 @@ forgets them. Changes take effect the next time Rhino starts.
   off again; you still click Apply.
 - Every change is logged in `%LOCALAPPDATA%\Grid\GhPluginManager\changes.log`; deleted markers are copied to `backup\`.
 
+### Profiles
+
+- The panel on the right (bookmark button to show or hide it) saves named sets of on/off states to
+  `%APPDATA%\Grid\GhPluginManager\profiles.json`.
+- **Save shown as new profile** / **Update** keep the state of every switchable cell of the rows shown, in the Rhino
+  versions chosen (filters apply; a pending change counts as its new state).
+- **Load** stages only the cells that differ from what the window shows; plug-ins and Rhino versions the profile does
+  not name are left alone, and a partly-off plug-in saved as on stays partly off. Nothing is written until Apply.
+  The status line says how many changes were staged and how many items are not installed now.
+- **Rename** and **Delete** (asks first) work on the selected profile.
+
 ## Updates
 
 - **Check updates** asks `https://yak.rhino3d.com/versions/<name>` (public, no account; only package names are sent)
