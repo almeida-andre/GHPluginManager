@@ -37,6 +37,23 @@ namespace Grid.GhPluginManager.Sandbox
                 () => running ?? new int[0], new ProfileStore(Path.Combine(Dir, "profiles.json")), Registry, null,
                 Path.Combine(Dir, "data"), Updates());
 
+        /// <summary>
+        /// The load check's report for Rhino 9: Grasshopper loaded every .gha except Biomorpher (as on the real
+        /// machine, where it fails to load). Returns this machine, for use inside a scenario.
+        /// </summary>
+        public FakeMachine LastSession()
+        {
+            var ghas = new List<LoadedGha>();
+            foreach (string root in new[] { Path.Combine(Paths.PackagesRoot, "9.0"), Paths.LibrariesFolder })
+                foreach (string gha in Directory.GetFiles(root, "*.gha", SearchOption.AllDirectories))
+                    if (Path.GetFileNameWithoutExtension(gha) != "Biomorpher")
+                        ghas.Add(new LoadedGha { Name = Path.GetFileNameWithoutExtension(gha), Path = gha });
+            string when = new DateTime(2026, 12, 10, 18, 2, 0, DateTimeKind.Utc).ToString("o");
+            new LoadedSession { Major = 9, RhinoVersion = "9.1.26315.13001", Captured = when, GhCaptured = when, Ghas = ghas }
+                .Write(LoadedSession.FileFor(Path.Combine(Dir, @"data\loaded"), 9));
+            return this;
+        }
+
         /// <summary>A package server that knows three packages; asked once up front, so the window never goes online.</summary>
         YakUpdateChecker Updates()
         {

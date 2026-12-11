@@ -21,6 +21,9 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
   `.gha`, full local path, no links. Registry operations never run elevated (another account's HKCU).
 - Network: only `YakUpdateChecker.FetchFromServer` (GET yak.rhino3d.com/versions/<name>, package names only), cached
   24 h. Tests and the sandbox give it a fake server; never let them go online.
+- The load check (`src/GhPluginManager.Capture`, net48, RhinoCommon 7 NuGet at compile time only) only reads and
+  writes its own `loaded\rhino-<major>.json`. It shares `Core/LoadedSession.cs` and `AtomicFile.cs` by link, so those
+  two files must stay plain (no PluginEntry, no WPF). Grasshopper is read by reflection: no GH reference.
 - Core and UI hold no Rhino types. Registry access goes through `IRegistryReader` / `IRegistryWriter`
   (`WindowsRegistry`, `MemoryRegistry`).
 - Files the app writes: `AtomicFile.TempFor` then `AtomicFile.ReplaceWith`.
@@ -32,4 +35,8 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
 - `HKCU\...\8.0\Plug-Ins` still has 35 entries; versions that are not installed are not scanned.
 - Registry `FileName` is often relative to `Default Plug-ins Folder`; HKCU and HKLM both list most McNeel plug-ins.
 - Rhino 9 registered `RavenPingu.Rhino.rhp` from raven 2.4.32 while 2.4.35 is active (shown as a note).
+- Load check: Rhino 7.38 and 9.1 load it from the packages folder with no registry step. In a Rhino started by the
+  Rhino MCP, `RhinoApp.Idle` never fires: the plug-in also writes from a 20 s timer. The MCP loads Grasshopper's DLL
+  without the Grasshopper `.rhp`, so that `.rhp` reads "not loaded" there. Real GH session: Biomorpher 0.7.1 and
+  Plankton 0.4.3 fail to load in Rhino 9 (shown as notes).
 - Some Libraries folders and packages hold only `.ghuser` / `.ghpy` (always load): listed as "GH objects".

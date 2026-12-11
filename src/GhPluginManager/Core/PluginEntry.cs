@@ -168,6 +168,9 @@ namespace Grid.GhPluginManager.Core
         /// </summary>
         public SortedSet<int> OffBeforeUpdate { get; } = new SortedSet<int>();
 
+        /// <summary>Per Rhino: did the last session load it (from the load-check plug-in)? No key = not known.</summary>
+        public SortedDictionary<int, bool> Loaded { get; } = new SortedDictionary<int, bool>();
+
         /// <summary>Something here can be turned on or off: a .gha or a registered .rhp whose file is on disk.</summary>
         public bool CanToggle(int rhino) =>
             States.TryGetValue(rhino, out PluginState s) && s != PluginState.Missing

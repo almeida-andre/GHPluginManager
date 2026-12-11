@@ -61,7 +61,7 @@ namespace Grid.GhPluginManager.App
                 sb.AppendLine("RHINO\t" + i.Major + "\t" + i.Version + "\t" + i.InstallDir + "\tmarker " + i.MarkerExtension);
             foreach (PluginRoot r in scan.Roots)
                 sb.AppendLine("ROOT\t" + r.Label + "\t" + string.Join(" ", r.Rhinos) + "\t" + r.Path);
-            sb.AppendLine("Name\tType\tOrigin\tVersion\tRhino\tState\tLoads\tGHA\tRHP\tExamples\tExamplesFolder\tYakName\tGuid\tDuplicate\tNotes\tLocation\tUpdate");
+            sb.AppendLine("Name\tType\tOrigin\tVersion\tRhino\tState\tLoads\tGHA\tRHP\tExamples\tExamplesFolder\tYakName\tGuid\tDuplicate\tNotes\tLocation\tUpdate\tLastSession");
             foreach (PluginEntry e in scan.Entries)
                 sb.AppendLine(string.Join("\t", new[]
                 {
@@ -69,6 +69,7 @@ namespace Grid.GhPluginManager.App
                     e.GhaFiles.Count.ToString(), e.Rhps.Count.ToString(), e.Examples.Label, e.Examples.OpenFolder,
                     e.YakName, e.Guid, string.Join(" | ", e.Duplicates), string.Join(" | ", e.Notes), e.Location,
                     UpdateText(host.Updates, e, scan.Installs),
+                    string.Join(" ", e.Loaded.Select(l => l.Key + ":" + (l.Value ? "loaded" : "not loaded"))),
                 }.Select(Cell)));
             foreach (string f in failed)
                 sb.AppendLine("PROBLEM\tupdate check: " + Cell(f));

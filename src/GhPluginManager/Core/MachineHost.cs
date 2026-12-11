@@ -92,6 +92,10 @@ namespace Grid.GhPluginManager.Core
         public ScanResult Scan()
         {
             ScanResult scan = PluginScanner.Scan(_paths, _registry, _fileVersion);
+            scan.Entries.RemoveAll(LoadedSessions.IsLoadCheck);
+            foreach (var s in LoadedSessions.Read(Path.Combine(_dataFolder, "loaded"), scan.Installs.Select(i => i.Major)))
+                scan.Sessions[s.Key] = s.Value;
+            LoadedSessions.Apply(scan.Entries, scan.Sessions);
             Planner = new ChangePlanner(scan.Installs, _writer);
             return scan;
         }

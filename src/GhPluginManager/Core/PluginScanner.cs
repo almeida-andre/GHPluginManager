@@ -11,6 +11,9 @@ namespace Grid.GhPluginManager.Core
         public List<PluginRoot> Roots { get; } = new List<PluginRoot>();
         public List<PluginEntry> Entries { get; } = new List<PluginEntry>();
         public List<string> Problems { get; } = new List<string>();
+
+        /// <summary>The last session of each Rhino that has the load-check plug-in.</summary>
+        public Dictionary<int, LoadedSession> Sessions { get; } = new Dictionary<int, LoadedSession>();
     }
 
     /// <summary>

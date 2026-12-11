@@ -487,6 +487,18 @@ namespace Grid.GhPluginManager.UI
                      + (report.Done.Count > 0 ? " They take effect the next time Rhino starts." : "");
         }
 
+        /// <summary>" · last session: Rhino 9 Dec 10 18:02 (GH Dec 10)", or nothing without the load-check plug-in.</summary>
+        string LoadCheckText()
+        {
+            if (_scan == null || _scan.Sessions.Count == 0)
+                return "";
+            return " · last session: " + string.Join(", ", _scan.Sessions.OrderBy(s => s.Key).Select(s =>
+                "Rhino " + s.Key + " " + When(s.Value.CapturedTime)
+                + (s.Value.GhCapturedTime == null ? " (GH not opened)" : " (GH " + When(s.Value.GhCapturedTime) + ")")));
+        }
+
+        static string When(DateTime? utc) => utc == null ? "?" : utc.Value.ToLocalTime().ToString("MMM d HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
         void Update()
         {
             Shown.Refresh();
@@ -494,7 +506,7 @@ namespace Grid.GhPluginManager.UI
             int examples = Shown.Cast<PluginRow>().Count(r => r.HasExamples);
             int total = Rows.Count(r => r.Entry.Origin != PluginOrigin.McNeel);
             ShownText = shown + (shown == 1 ? " plug-in" : " plug-ins") + " shown · " + examples + " with examples · "
-                        + total + " third-party in all";
+                        + total + " third-party in all" + LoadCheckText();
             IsEmpty = shown == 0;
             EmptyText = Rows.Count == 0 ? "No plug-ins found." : "Nothing matches the search and filters.";
             Raise(nameof(ShownText));

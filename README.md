@@ -41,6 +41,19 @@ forgets them. Changes take effect the next time Rhino starts.
 - Answers are cached in `%LOCALAPPDATA%\Grid\GhPluginManager\yak-cache.json` for 24 hours.
 - Installing stays with Rhino's Package Manager. food4rhino has no API: the row menu has **Search food4rhino**.
 
+## Load check (what Rhino really loaded)
+
+- `build.ps1` installs a small plug-in, `Grid.GhPluginManager.LoadCheck.rhp`, as a package for each installed Rhino:
+  `%APPDATA%\McNeel\Rhinoceros\packages\<7.0|8.0|9.0>\grid-ghpm-loadcheck\<version>\`. Rhino loads it like any
+  package (one net48 file for 7, 8 and 9; it is hidden from the app's list). Skip it with `-NoLoadCheck`.
+- It writes `%LOCALAPPDATA%\Grid\GhPluginManager\loaded\rhino-<major>.json`: the `.rhp` list with loaded / not
+  loaded, shortly after Rhino starts and again when it closes, plus the `.gha` files Grasshopper loaded (kept from
+  the last session that opened GH). It never changes a plug-in; errors go to `loaded\loadcheck.log`.
+- The app shows "last session" times in the header and the result in each Rhino cell's tooltip, and adds a note
+  (filter *Needs attention*) when a `.gha` is on but Grasshopper did not load it, or a plug-in is off but loaded.
+- `--scan-report` has a *LastSession* column.
+- Not loaded `.rhp` is normal for plug-ins that load when needed; only `.gha` mismatches and off-but-loaded get a note.
+
 ## Where it looks
 
 | What | Where | Rhino |

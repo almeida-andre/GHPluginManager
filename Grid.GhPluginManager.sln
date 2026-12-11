@@ -15,6 +15,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "sandbox", "sandbox", "{0CAE
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GhPluginManager.Sandbox", "sandbox\GhPluginManager.Sandbox\GhPluginManager.Sandbox.csproj", "{9E4D6CEF-D295-406B-B6E6-EFEA9B88BFFC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GhPluginManager.Capture", "src\GhPluginManager.Capture\GhPluginManager.Capture.csproj", "{45AC9DD8-3199-4B30-BD94-9B6139E24627}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,10 +38,15 @@ Global
 		{9E4D6CEF-D295-406B-B6E6-EFEA9B88BFFC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9E4D6CEF-D295-406B-B6E6-EFEA9B88BFFC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9E4D6CEF-D295-406B-B6E6-EFEA9B88BFFC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{45AC9DD8-3199-4B30-BD94-9B6139E24627}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{45AC9DD8-3199-4B30-BD94-9B6139E24627}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{45AC9DD8-3199-4B30-BD94-9B6139E24627}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{45AC9DD8-3199-4B30-BD94-9B6139E24627}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{499377BF-E119-40D0-9742-9C88F9BEE99B} = {988DA417-0839-48BA-AA60-5AEBBB162522}
 		{8E2E17A3-5095-4C77-B802-839BA59B8736} = {63240371-4200-4044-85ED-50ABE136ADF9}
 		{9E4D6CEF-D295-406B-B6E6-EFEA9B88BFFC} = {0CAE62BC-FA9F-4F5B-8F73-F1F5572DA160}
+		{45AC9DD8-3199-4B30-BD94-9B6139E24627} = {988DA417-0839-48BA-AA60-5AEBBB162522}
 	EndGlobalSection
 EndGlobal

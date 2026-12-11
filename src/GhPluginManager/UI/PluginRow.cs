@@ -44,6 +44,8 @@ namespace Grid.GhPluginManager.UI
             get
             {
                 string text = "Rhino " + Rhino + ": " + Describe();
+                if (_row.Entry.Loaded.TryGetValue(Rhino, out bool loaded))
+                    text += "\nLast session: " + (loaded ? "loaded" : "not loaded") + ".";
                 if (Pending.HasValue)
                     return text + "\nPending: " + _row.Describe(Rhino) + "\nClick again to undo. Nothing is written until Apply.";
                 if (CanToggle)

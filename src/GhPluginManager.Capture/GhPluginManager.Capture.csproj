@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Load check: a small Rhino plug-in (one per Rhino 7, 8 and 9, same file) that writes what Rhino and Grasshopper
+    actually loaded to %LOCALAPPDATA%\Grid\GhPluginManager\loaded\rhino-<major>.json. The app reads it.
+    net48 + RhinoCommon 7 at compile time only, so the one .rhp loads in Rhino 7, 8 and 9.
+    Grasshopper is read by reflection: no Grasshopper reference.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>Grid.GhPluginManager.LoadCheck</AssemblyName>
+    <RootNamespace>Grid.GhPluginManager.Capture</RootNamespace>
+    <TargetExt>.rhp</TargetExt>
+    <OutputPath>$(BaseOutputPath)$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Product>GRID GH Plug-in Manager load check</Product>
+    <Description>Writes which plug-ins Rhino and Grasshopper loaded, for the GRID GH Plug-in Manager.</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="RhinoCommon" Version="7.0.20314.3001" ExcludeAssets="runtime" PrivateAssets="all" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Compile Include="..\GhPluginManager\Core\LoadedSession.cs" Link="Shared\LoadedSession.cs" />
+    <Compile Include="..\GhPluginManager\Core\AtomicFile.cs" Link="Shared\AtomicFile.cs" />
+  </ItemGroup>
+</Project>
