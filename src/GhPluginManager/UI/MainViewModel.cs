@@ -121,6 +121,8 @@ namespace Grid.GhPluginManager.UI
             ApplyProfile = new RelayCommand(_ => StageSelectedProfile(), _ => SelectedProfile != null);
             Profiles.CollectionChanged += (s, e) => Raise(nameof(HasNoProfiles));
             LoadProfiles();
+            // The panel takes width from the list: open it on its own only when there is a profile to show.
+            _showProfiles = Profiles.Count > 0;
             Load();
             // At most once a day on its own: only names not asked in the last 24 hours.
             if (_host.Updates != null && _host.Updates.AnyStale(YakNames()))
@@ -314,7 +316,7 @@ namespace Grid.GhPluginManager.UI
             Status = restaged > 0
                 ? restaged + (restaged == 1 ? " package was" : " packages were") + " turned off before an update brought "
                   + (restaged == 1 ? "it" : "them") + " back on. Staged off again: review, then Apply."
-                : "Click a Rhino version in a row to turn the plug-in on or off there. Nothing is written until you click Apply.";
+                : "Click a switch in the ON IN RHINO column to turn a plug-in on or off for that Rhino. Nothing is written until you click Apply.";
             RaiseCounts();
             ShowUpdates();
 
@@ -416,7 +418,7 @@ namespace Grid.GhPluginManager.UI
 
         // ---------------------------------------------------------------- profiles
 
-        bool _showProfiles = true;
+        bool _showProfiles;
         Profile _selectedProfile;
         string _profileName = "";
 

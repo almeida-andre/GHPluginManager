@@ -206,42 +206,58 @@
                 </Setter>
             </Style>
 
-            <!-- One Rhino version in a row: black when it loads there, struck through when off. A button: clicking it
-                 stages the opposite (black outline until Apply). Plug-ins that cannot be switched show a plain cell. -->
+            <!-- One Rhino version in a row, drawn as a switch: green with a filled dot when it loads there, grey outline
+                 with an empty dot when off, amber when partly off. Clicking stages the opposite (black outline until
+                 Apply). Cells that cannot be switched are flat and do not react. -->
             <DataTemplate x:Key="RhinoCellTemplate">
-                <Button Command="{Binding Toggle}" Margin="0,0,3,0" Focusable="False" Cursor="Hand"
+                <Button Command="{Binding Toggle}" Margin="0,0,4,0" Focusable="False" Cursor="Hand"
                         ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200" ToolTipService.ShowOnDisabled="True">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="cell" Background="#F4F4F5" CornerRadius="4" Padding="4,0,4,1"
-                                    BorderBrush="Transparent" BorderThickness="1">
-                                <TextBlock x:Name="text" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}"
-                                           FontSize="11.5" FontWeight="SemiBold" Foreground="#18181B"/>
+                            <Border x:Name="cell" Height="20" CornerRadius="10" Padding="4,0,8,0" Background="#DCFCE7"
+                                    BorderBrush="#86EFAC" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="dot" Width="10" Height="10" Fill="#16A34A" Stroke="#16A34A"
+                                             StrokeThickness="1.2" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="text" Text="{Binding Text}" Margin="5,0,0,1" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="11.5" FontWeight="SemiBold" Foreground="#166534" VerticalAlignment="Center"/>
+                                </StackPanel>
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="cell" Property="BorderBrush" Value="#A1A1AA"/>
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Cursor" Value="Arrow"/>
-                                    <Setter TargetName="cell" Property="BorderBrush" Value="Transparent"/>
-                                </Trigger>
                                 <DataTrigger Binding="{Binding IsOff}" Value="True">
-                                    <Setter TargetName="text" Property="Foreground" Value="#A1A1AA"/>
-                                    <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough"/>
-                                    <Setter TargetName="cell" Property="Background" Value="Transparent"/>
+                                    <Setter TargetName="cell" Property="Background" Value="White"/>
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="#D4D4D8"/>
+                                    <Setter TargetName="dot" Property="Fill" Value="Transparent"/>
+                                    <Setter TargetName="dot" Property="Stroke" Value="#A1A1AA"/>
+                                    <Setter TargetName="text" Property="Foreground" Value="#71717A"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsPartial}" Value="True">
                                     <Setter TargetName="cell" Property="Background" Value="#FEF3C7"/>
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="#FCD34D"/>
+                                    <Setter TargetName="dot" Property="Fill" Value="#FDE68A"/>
+                                    <Setter TargetName="dot" Property="Stroke" Value="#D97706"/>
                                     <Setter TargetName="text" Property="Foreground" Value="#92400E"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsMissing}" Value="True">
                                     <Setter TargetName="cell" Property="Background" Value="#FEE2E2"/>
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="#FCA5A5"/>
+                                    <Setter TargetName="dot" Property="Fill" Value="Transparent"/>
+                                    <Setter TargetName="dot" Property="Stroke" Value="#DC2626"/>
                                     <Setter TargetName="text" Property="Foreground" Value="#991B1B"/>
                                 </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="#52525B"/>
+                                </Trigger>
                                 <DataTrigger Binding="{Binding IsPending}" Value="True">
                                     <Setter TargetName="cell" Property="BorderBrush" Value="#18181B"/>
+                                    <Setter TargetName="cell" Property="BorderThickness" Value="2"/>
+                                    <Setter TargetName="cell" Property="Padding" Value="3,0,7,0"/>
                                 </DataTrigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Cursor" Value="Arrow"/>
+                                    <Setter TargetName="cell" Property="Opacity" Value="0.75"/>
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="Transparent"/>
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Button.Template>
@@ -268,7 +284,7 @@
                             <ColumnDefinition Width="92"/>
                             <ColumnDefinition Width="126"/>
                             <ColumnDefinition Width="112"/>
-                            <ColumnDefinition Width="86"/>
+                            <ColumnDefinition Width="132"/>
                             <ColumnDefinition Width="5*"/>
                             <ColumnDefinition Width="104"/>
                         </Grid.ColumnDefinitions>
@@ -502,7 +518,7 @@
                                     <ColumnDefinition Width="92"/>
                                     <ColumnDefinition Width="126"/>
                                     <ColumnDefinition Width="112"/>
-                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="132"/>
                                     <ColumnDefinition Width="5*"/>
                                     <ColumnDefinition Width="104"/>
                                 </Grid.ColumnDefinitions>
@@ -518,10 +534,10 @@
                                 <Button Grid.Column="3" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Version">
                                     <TextBlock><Run Text="VERSION"/><Run Text="{Binding Arrows[Version], Mode=OneWay}"/></TextBlock>
                                 </Button>
-                                <TextBlock Grid.Column="4" Text="RHINO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                <TextBlock Grid.Column="4" Text="ON IN RHINO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
                                            VerticalAlignment="Center"
-                                           ToolTip="Rhino versions that load it. Struck through: off there (a .noN marker next to its .gha files)"/>
-                                <TextBlock Grid.Column="5" Text="STATUS AND LOCATION" FontSize="11" FontWeight="SemiBold"
+                                           ToolTip="One switch per Rhino version. Green: loads there. Grey: off. Amber: partly off. Click to switch (written when you click Apply)."/>
+                                <TextBlock Grid.Column="5" Text="STATUS AND LOCATION" TextTrimming="CharacterEllipsis" FontSize="11" FontWeight="SemiBold"
                                            Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                                 <Button Grid.Column="6" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Examples"
                                         ToolTip="Example files (.gh, .ghx, .3dm) or an examples folder inside the plug-in's folder. Sort: most first">

@@ -82,6 +82,7 @@ namespace Grid.GhPluginManager.Sandbox
             // Two saved profiles; "Teaching" is loaded: its two differences are staged (nothing written).
             new Scenario("profiles", m => m.Host(), (vm, w) =>
             {
+                vm.ShowProfiles = true;
                 vm.ProfileName = "As installed";
                 vm.SaveProfile.Execute(null);
                 Stage(vm, "Heron", 9, true);

@@ -14,8 +14,10 @@ It shows:
 
 ## Turning plug-ins on and off
 
-Click a Rhino version in a row ("7", "9") to stage the opposite state; **Apply** writes all pending changes, **Discard**
-forgets them. Changes take effect the next time Rhino starts.
+Each row has one switch per Rhino version in the **ON IN RHINO** column: green with a filled dot = loads there, grey
+with an empty dot = off, amber = partly off, red = registered but the file is missing. Click a switch to stage the
+opposite state (black outline until Apply); **Apply** writes all pending changes, **Discard** forgets them. Changes take
+effect the next time Rhino starts.
 
 | Part | Off | On | Proven |
 |---|---|---|---|
@@ -33,7 +35,7 @@ forgets them. Changes take effect the next time Rhino starts.
 
 ### Profiles
 
-- The panel on the right (bookmark button to show or hide it) saves named sets of on/off states to
+- The panel on the right (bookmark button to show or hide it; it opens by itself once a profile exists) saves named sets of on/off states to
   `%APPDATA%\Grid\GhPluginManager\profiles.json`.
 - **Save shown as new profile** / **Update** keep the state of every switchable cell of the rows shown, in the Rhino
   versions chosen (filters apply; a pending change counts as its new state).
