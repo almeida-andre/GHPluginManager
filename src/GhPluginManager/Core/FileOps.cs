@@ -104,6 +104,9 @@ namespace Grid.GhPluginManager.Core
                             MarkerSignature + ": Grasshopper skips " + Path.GetFileName(gha) + " while this file is here.\r\n");
                     return OpResult.Ok(op);
                 }
+                // The same shared file renamed for two Rhino versions: the second finds it done.
+                if (op.Kind == OpKind.Rename && !File.Exists(op.Source) && File.Exists(op.Target))
+                    return OpResult.Ok(op);
                 if (!File.Exists(op.Source))
                     return op.Kind == OpKind.Delete && IsMarker(op.Source)
                         ? OpResult.Ok(op)

@@ -16,9 +16,11 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
 - **What the app may change (Phase 2):** `.noN` markers next to a `.gha` (`ChangePlanner`), and the HKCU value
   `...\<v>.0\Global Options\Plug-ins\<guid>\LoadProtection` ("2" = off, removed = on). Nothing else of Rhino's:
   never `settings-Scheme__*.xml`, never `Plug-Ins\<guid>\LoadMode`, never rename or delete a `.gha`/`.rhp`.
+  The one rename: a plug-in made only of `.ghuser`/`.ghpy` goes `X.ghpy` ↔ `X.ghpy.disabled` (no marker stops those);
+  in a shared folder (Libraries) that switches every Rhino together (`PluginEntry.SwitchesAllRhinos`).
 - `.rhp` changes are refused while that Rhino runs (Rhino writes its plug-in settings when it closes).
 - Anything elevated goes through `Core/PathGuard.cs`: only create/delete a small `.no6`–`.no9` next to an existing
-  `.gha`, full local path, no links. Registry operations never run elevated (another account's HKCU).
+  `.gha`, or rename `X.ghuser`/`X.ghpy` ↔ the same name + `.disabled` in place; full local path, no links. Registry operations never run elevated (another account's HKCU).
 - Network: only `YakUpdateChecker.FetchFromServer` (GET yak.rhino3d.com/versions/<name>, package names only), cached
   24 h. Tests and the sandbox give it a fake server; never let them go online.
 - The load check (`src/GhPluginManager.Capture`, net48, RhinoCommon 7 NuGet at compile time only) only reads and
@@ -39,5 +41,6 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
   Rhino MCP, `RhinoApp.Idle` never fires: the plug-in also writes from a 20 s timer. The MCP loads Grasshopper's DLL
   without the Grasshopper `.rhp`, so that `.rhp` reads "not loaded" there. Real GH session: Biomorpher 0.7.1 and
   Plankton 0.4.3 fail to load in Rhino 9 (shown as notes).
-- Some Libraries folders and packages hold only `.ghuser` / `.ghpy` (always load): listed as "GH objects". Proven for
-  `.ghpy` on Rhino 9.1 (2026-12-11, Docofossor): neither `X.no9` nor `X.ghpy.no9` stops it loading.
+- Some Libraries folders and packages hold only `.ghuser` / `.ghpy`: listed as "GH objects". Proven on Rhino 9.1
+  (2026-12-11, Docofossor_0904.ghpy, 38 components): neither `X.no9` nor `X.ghpy.no9` stops it loading; renamed to
+  `X.ghpy.disabled` it does not load (2218 → 2180 components).

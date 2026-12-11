@@ -42,7 +42,7 @@ namespace Grid.GhPluginManager.Core
         Gha = 1,
         Rhp = 2,
 
-        /// <summary>.ghuser or .ghpy files: Grasshopper always loads them (no marker turns them off).</summary>
+        /// <summary>.ghuser or .ghpy files: no marker stops them; turned off by renaming to .disabled.</summary>
         Objects = 4,
     }
 
@@ -146,6 +146,18 @@ namespace Grid.GhPluginManager.Core
         public string SourceFile { get; set; }
 
         public List<string> GhaFiles { get; } = new List<string>();
+
+        /// <summary>
+        /// For a plug-in made only of .ghuser / .ghpy files: those files by their on name (X.ghuser). Off = renamed to
+        /// X.ghuser.disabled. Empty when the plug-in also has a .gha or .rhp (those are switched instead).
+        /// </summary>
+        public List<string> ObjectFiles { get; } = new List<string>();
+
+        /// <summary>
+        /// The object files sit in a folder every Rhino reads (Libraries, a .ghlink or developer folder): renaming them
+        /// switches the plug-in in all those Rhinos at once. Package folders belong to one Rhino.
+        /// </summary>
+        public bool SwitchesAllRhinos => ObjectFiles.Count > 0 && Source != PluginSource.YakPackage;
         public List<RhpRecord> Rhps { get; } = new List<RhpRecord>();
 
         /// <summary>.noN files found next to its .gha files (by this app, Cigarra or by hand).</summary>
@@ -174,7 +186,7 @@ namespace Grid.GhPluginManager.Core
         /// <summary>Something here can be turned on or off: a .gha or a registered .rhp whose file is on disk.</summary>
         public bool CanToggle(int rhino) =>
             States.TryGetValue(rhino, out PluginState s) && s != PluginState.Missing
-            && (GhaFiles.Count > 0 || Rhps.Any(r => r.Rhino == rhino));
+            && (GhaFiles.Count > 0 || ObjectFiles.Count > 0 || Rhps.Any(r => r.Rhino == rhino));
 
         /// <summary>On, Off or Partial from the parts that can be switched: each .gha (its marker) and each .rhp.</summary>
         public static PluginState Combine(int offCount, int total) =>

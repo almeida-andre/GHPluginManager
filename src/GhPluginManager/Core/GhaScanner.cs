@@ -9,17 +9,42 @@ namespace Grid.GhPluginManager.Core
     /// .gha files copied by hand: Grasshopper's Libraries folder, the folders .ghlink files point to, and developer
     /// folders. Every Rhino reads these. Each top-level subfolder is one plug-in; a .gha lying directly in the root is
     /// one plug-in by itself. Grasshopper skips X.gha when X.no6 / X.no8 / X.no9 sits next to it (see
-    /// <see cref="RhinoInstall.MarkerExtension"/>). A subfolder with only .ghuser / .ghpy files is listed too, for
-    /// information: Grasshopper always loads those.
+    /// <see cref="RhinoInstall.MarkerExtension"/>). A subfolder with only .ghuser / .ghpy files is listed too: no marker
+    /// stops those (proven for .ghpy on Rhino 9.1), so they are turned off by renaming them to X.ghuser.disabled, which
+    /// counts for every Rhino that reads the folder.
     /// </summary>
     public static class GhaScanner
     {
         public static readonly string[] MarkerExtensions = { ".no6", ".no7", ".no8", ".no9" };
 
-        public const string ObjectsNote = "User objects (.ghuser, .ghpy): Grasshopper always loads them; a marker cannot turn them off.";
+        /// <summary>Added to a .ghuser / .ghpy name to turn it off: Grasshopper no longer recognises the file.</summary>
+        public const string DisabledExtension = ".disabled";
 
         public static bool IsUserObject(string file) =>
             file.EndsWith(".ghuser", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".ghpy", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>X.ghuser.disabled or X.ghpy.disabled.</summary>
+        public static bool IsDisabledUserObject(string file) =>
+            file.EndsWith(DisabledExtension, StringComparison.OrdinalIgnoreCase)
+            && IsUserObject(file.Substring(0, file.Length - DisabledExtension.Length));
+
+        public static bool IsAnyUserObject(string file) => IsUserObject(file) || IsDisabledUserObject(file);
+
+        /// <summary>The on name of a user object (without .disabled).</summary>
+        public static string EnabledName(string file) =>
+            IsDisabledUserObject(file) ? file.Substring(0, file.Length - DisabledExtension.Length) : file;
+
+        /// <summary>The on names of the user objects among these files, once each.</summary>
+        public static List<string> ObjectFilesIn(IEnumerable<string> files) =>
+            files.Where(IsAnyUserObject).Select(EnabledName).Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+
+        /// <summary>Off when every object is renamed to .disabled, Partial when some are, On otherwise.</summary>
+        public static PluginState ObjectState(IReadOnlyList<string> objects)
+        {
+            int off = objects.Count(o => !File.Exists(o) && File.Exists(o + DisabledExtension));
+            return off == 0 ? PluginState.On : off == objects.Count ? PluginState.Off : PluginState.Partial;
+        }
 
         public static List<PluginEntry> Scan(PluginRoot root, IReadOnlyList<RhinoInstall> installs, Func<string, string> fileVersion)
         {
@@ -40,13 +65,13 @@ namespace Grid.GhPluginManager.Core
                 List<string> ghas = files.Where(f => f.EndsWith(".gha", StringComparison.OrdinalIgnoreCase)).ToList();
                 if (ghas.Count > 0)
                     entries.Add(Build(root, ghas, dir, installs, fileVersion));
-                else if (files.Any(IsUserObject))
-                    entries.Add(BuildObjects(root, dir, installs));
+                else if (files.Any(IsAnyUserObject))
+                    entries.Add(BuildObjects(root, dir, files, installs));
             }
             return entries;
         }
 
-        static PluginEntry BuildObjects(PluginRoot root, string folder, IReadOnlyList<RhinoInstall> installs)
+        static PluginEntry BuildObjects(PluginRoot root, string folder, IEnumerable<string> files, IReadOnlyList<RhinoInstall> installs)
         {
             var entry = new PluginEntry
             {
@@ -59,10 +84,11 @@ namespace Grid.GhPluginManager.Core
                 Folder = folder,
                 Location = folder,
             };
-            entry.Notes.Add(ObjectsNote);
+            entry.ObjectFiles.AddRange(ObjectFilesIn(files));
+            PluginState state = ObjectState(entry.ObjectFiles);
             foreach (RhinoInstall install in installs)
                 if (root.Rhinos.Contains(install.Major))
-                    entry.States[install.Major] = PluginState.On;
+                    entry.States[install.Major] = state;
             return entry;
         }
 

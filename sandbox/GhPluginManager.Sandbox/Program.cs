@@ -112,6 +112,13 @@ namespace Grid.GhPluginManager.Sandbox
                 vm.CellClicked(rows[0], 9);
             }),
 
+            // bowlbuilder (only .ghuser, in Libraries): one click stages Rhino 7 and 9 together.
+            new Scenario("objects", m => m.Host(), (vm, w) =>
+            {
+                vm.Rows.First(r => r.Name == "bowlbuilder180524").Click(9);
+                vm.StateOption = vm.StateOptions.Single(o => o.Value == StateFilter.Pending);
+            }),
+
             new Scenario("narrow", m => m.Host(), (vm, w) =>
             {
                 w.Width = w.MinWidth;

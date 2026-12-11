@@ -65,7 +65,9 @@ namespace Grid.GhPluginManager.UI
         {
             bool rhp = _row.Entry.Rhps.Any(r => r.Rhino == Rhino);
             bool gha = _row.Entry.GhaFiles.Count > 0;
-            string how = gha && rhp ? _marker + " markers and Rhino's plug-in setting"
+            string how = _row.Entry.ObjectFiles.Count > 0
+                ? ".ghuser/.ghpy renamed to *.disabled" + (_row.Entry.SwitchesAllRhinos ? "; switches every Rhino that reads this folder together" : "")
+                : gha && rhp ? _marker + " markers and Rhino's plug-in setting"
                 : rhp ? "Rhino's plug-in setting (Options › Plug-ins)"
                 : _marker + " marker next to every .gha";
             switch (State)
@@ -142,23 +144,30 @@ namespace Grid.GhPluginManager.UI
                 Stage(rhino, Entry.States[rhino] != PluginState.On);
         }
 
+        /// <summary>The Rhino versions one switch changes: all of them for user objects in a shared folder.</summary>
+        IEnumerable<int> Together(int rhino) => Entry.SwitchesAllRhinos ? Entry.Rhinos : new[] { rhino };
+
         /// <summary>Stages on or off for one Rhino; nothing when that is already the state on disk.</summary>
         public void Stage(int rhino, bool on)
         {
             if (!Entry.CanToggle(rhino))
                 return;
-            PluginState disk = Entry.States[rhino];
-            if (on && disk == PluginState.On || !on && disk == PluginState.Off)
-                _pending.Remove(rhino);
-            else
-                _pending[rhino] = on;
+            foreach (int r in Together(rhino).Where(Entry.CanToggle))
+            {
+                PluginState disk = Entry.States[r];
+                if (on && disk == PluginState.On || !on && disk == PluginState.Off)
+                    _pending.Remove(r);
+                else
+                    _pending[r] = on;
+            }
             Notify();
         }
 
         public void Unstage(int? rhino = null)
         {
             if (rhino.HasValue)
-                _pending.Remove(rhino.Value);
+                foreach (int r in Together(rhino.Value))
+                    _pending.Remove(r);
             else
                 _pending.Clear();
             Notify();

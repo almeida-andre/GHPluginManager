@@ -164,17 +164,17 @@ namespace Grid.GhPluginManager.Core
             List<string> files = SafeFilesRecursive(activeDir);
             entry.GhaFiles.AddRange(files.Where(f => f.EndsWith(".gha", StringComparison.OrdinalIgnoreCase)));
             bool hasRhp = files.Any(f => f.EndsWith(".rhp", StringComparison.OrdinalIgnoreCase));
-            bool hasObjects = files.Any(GhaScanner.IsUserObject);
+            bool hasObjects = files.Any(GhaScanner.IsAnyUserObject);
             entry.Kinds = (entry.GhaFiles.Count > 0 ? PluginKinds.Gha : PluginKinds.None)
                           | (hasRhp ? PluginKinds.Rhp : PluginKinds.None)
                           | (hasObjects ? PluginKinds.Objects : PluginKinds.None);
             if (entry.Kinds == PluginKinds.None)
                 entry.Notes.Add("No .gha, .rhp, .ghuser or .ghpy file in the package.");
             else if (entry.Kinds == PluginKinds.Objects)
-                entry.Notes.Add(GhaScanner.ObjectsNote);
+                entry.ObjectFiles.AddRange(GhaScanner.ObjectFilesIn(files));
             entry.Markers.AddRange(GhaScanner.MarkersNextTo(entry.GhaFiles));
-            entry.States[install.Major] = entry.GhaFiles.Count > 0
-                ? GhaScanner.StateOf(entry.GhaFiles, install.MarkerExtension)
+            entry.States[install.Major] = entry.GhaFiles.Count > 0 ? GhaScanner.StateOf(entry.GhaFiles, install.MarkerExtension)
+                : entry.ObjectFiles.Count > 0 ? GhaScanner.ObjectState(entry.ObjectFiles)
                 : PluginState.On;
 
             // Turned off, then updated: the new version folder came without the marker the old one has.
@@ -251,7 +251,7 @@ namespace Grid.GhPluginManager.Core
                     {
                         string ext = Path.GetExtension(f);
                         if (ext.Equals(".gha", StringComparison.OrdinalIgnoreCase) || ext.Equals(".rhp", StringComparison.OrdinalIgnoreCase)
-                            || GhaScanner.IsUserObject(f))
+                            || GhaScanner.IsAnyUserObject(f))
                             found.Add(f);
                     }
                     foreach (string d in Directory.EnumerateDirectories(dir))

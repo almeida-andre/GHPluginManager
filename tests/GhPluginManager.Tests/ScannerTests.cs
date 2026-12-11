@@ -112,7 +112,7 @@ namespace Grid.GhPluginManager.Tests
         }
 
         [Fact]
-        public void Lists_packages_with_only_user_objects_and_says_why()
+        public void Lists_packages_with_only_user_objects_as_switchable_by_rename()
         {
             using (var t = new TempTree())
             {
@@ -124,7 +124,9 @@ namespace Grid.GhPluginManager.Tests
 
                 Assert.Equal(PluginKinds.Objects, e.Kinds);
                 Assert.Equal("GH objects", e.KindLabel);
-                Assert.Contains(e.Notes, n => n.Contains("always loads"));
+                Assert.Empty(e.Notes);
+                Assert.True(e.CanToggle(7));
+                Assert.Equal("Stripper.ghpy", Path.GetFileName(e.ObjectFiles.Single()));
             }
         }
 

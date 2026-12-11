@@ -10,7 +10,9 @@ namespace Grid.GhPluginManager.Core
     /// - each .gha: create or delete Rhino N's marker next to it (X.no6 for Rhino 7 and 8.0–8.7, X.no8, X.no9);
     /// - each .rhp registered for Rhino N: LoadProtection "2" in HKCU\...\Global Options\Plug-ins\&lt;guid&gt;, or remove
     ///   it (proven on Rhino 9.1: Rhino then does not load the plug-in, not even for one of its commands).
-    /// Nothing is moved, renamed or deleted except markers.
+    /// - each .ghuser / .ghpy of a plug-in made only of those: rename X.ghuser to X.ghuser.disabled, or back (no marker
+    ///   stops them). In a shared folder (Libraries) that counts for every Rhino.
+    /// Nothing else is moved, renamed or deleted.
     /// </summary>
     public sealed class ChangePlanner
     {
@@ -39,6 +41,14 @@ namespace Grid.GhPluginManager.Core
                     ops.Add(new FileOp(OpKind.CreateMarker, marker));
                 else if (change.TurnOn && exists)
                     ops.Add(new FileOp(OpKind.Delete, marker));
+            }
+            foreach (string obj in change.Entry.ObjectFiles)
+            {
+                string off = obj + GhaScanner.DisabledExtension;
+                if (!change.TurnOn && File.Exists(obj))
+                    ops.Add(new FileOp(OpKind.Rename, obj, off));
+                else if (change.TurnOn && !File.Exists(obj) && File.Exists(off))
+                    ops.Add(new FileOp(OpKind.Rename, off, obj));
             }
             foreach (RhpRecord r in change.Entry.Rhps.Where(r => r.Rhino == change.Rhino))
             {
@@ -86,6 +96,11 @@ namespace Grid.GhPluginManager.Core
             if (ghas > 0)
                 parts.Add((change.TurnOn ? "delete " : "create ") + MarkerFor(change.Rhino) + " next to "
                           + (ghas == 1 ? Path.GetFileName(change.Entry.GhaFiles[0]) : ghas + " .gha files"));
+            int objects = change.Entry.ObjectFiles.Count;
+            if (objects > 0)
+                parts.Add("rename " + (objects == 1 ? Path.GetFileName(change.Entry.ObjectFiles[0]) : objects + " .ghuser/.ghpy files")
+                          + (change.TurnOn ? " back from " : " to ") + "*" + GhaScanner.DisabledExtension
+                          + (change.Entry.SwitchesAllRhinos ? " (every Rhino that reads this folder)" : ""));
             int rhps = change.Entry.Rhps.Count(r => r.Rhino == change.Rhino);
             if (rhps > 0)
                 parts.Add(change.TurnOn ? "let Rhino load the .rhp again" : "tell Rhino not to load the .rhp (as Options › Plug-ins does)");
