@@ -182,7 +182,6 @@ namespace Grid.GhPluginManager.UI
         public string Version => Entry.Version ?? "";
         public bool IsYak => Entry.Origin == PluginOrigin.Yak;
 
-        public bool AnyOff => Entry.States.Values.Any(s => s == PluginState.Off);
         public bool IsOffBeforeUpdate => Entry.OffBeforeUpdate.Count > 0;
 
         YakUpdate _update;

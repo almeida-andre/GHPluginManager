@@ -89,10 +89,6 @@
                 <Setter Property="Background" Value="#DCFCE7"/>
                 <Setter Property="TextElement.Foreground" Value="#166534"/>
             </Style>
-            <Style x:Key="BadgeOff" TargetType="Border" BasedOn="{StaticResource Badge}">
-                <Setter Property="Background" Value="#E4E4E7"/>
-                <Setter Property="TextElement.Foreground" Value="#3F3F46"/>
-            </Style>
             <Style x:Key="BadgeWarn" TargetType="Border" BasedOn="{StaticResource Badge}">
                 <Setter Property="Background" Value="#FEF3C7"/>
                 <Setter Property="TextElement.Foreground" Value="#92400E"/>
@@ -341,7 +337,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <!-- Status labels first, then the place (trimmed; full path in the tooltip) -->
+                        <!-- Status labels first, then the place (trimmed; full path in the tooltip). On/off is read in the Rhino columns. -->
                         <DockPanel Grid.Column="5" LastChildFill="True" Margin="0,0,10,0">
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Background="Transparent"
                                         ToolTip="{Binding StatusToolTip}">
@@ -352,12 +348,6 @@
                                 <Border Style="{StaticResource BadgeUpdate}" ToolTip="{Binding UpdateToolTip}"
                                         Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{Binding UpdateLabel}"/>
-                                </Border>
-                                <Border Style="{StaticResource BadgeOff}" Visibility="{Binding AnyOff, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="OFF"/>
-                                </Border>
-                                <Border Style="{StaticResource BadgeWarn}" Visibility="{Binding AnyPartial, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="PARTLY OFF"/>
                                 </Border>
                                 <Border Style="{StaticResource BadgeError}" Visibility="{Binding AnyMissing, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="NO FILE"/>
