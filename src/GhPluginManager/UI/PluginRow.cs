@@ -65,11 +65,15 @@ namespace Grid.GhPluginManager.UI
         {
             bool rhp = _row.Entry.Rhps.Any(r => r.Rhino == Rhino);
             bool gha = _row.Entry.GhaFiles.Count > 0;
-            string how = _row.Entry.ObjectFiles.Count > 0
-                ? ".ghuser/.ghpy renamed to *.disabled" + (_row.Entry.SwitchesAllRhinos ? "; switches every Rhino that reads this folder together" : "")
-                : gha && rhp ? _marker + " markers and Rhino's plug-in setting"
-                : rhp ? "Rhino's plug-in setting (Options › Plug-ins)"
-                : _marker + " marker next to every .gha";
+            var parts = new List<string>();
+            if (gha)
+                parts.Add(_marker + " marker next to every .gha");
+            if (rhp)
+                parts.Add("Rhino's plug-in setting (Options › Plug-ins)");
+            if (_row.Entry.ObjectFiles.Count > 0)
+                parts.Add(".ghuser/.ghpy renamed to *.disabled");
+            string how = string.Join(" + ", parts)
+                         + (_row.Entry.SwitchesAllRhinos ? "; switches every Rhino that reads this folder together" : "");
             switch (State)
             {
                 case PluginState.Off: return "off (" + how + ")";

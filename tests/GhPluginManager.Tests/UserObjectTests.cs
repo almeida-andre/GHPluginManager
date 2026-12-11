@@ -71,6 +71,43 @@ namespace Grid.GhPluginManager.Tests
         }
 
         [Fact]
+        public void A_mixed_plugin_gets_its_markers_and_its_objects_renamed()
+        {
+            using (var t = new TempTree())
+            {
+                t.Rhino(7, "7.38.0.0");
+                t.Rhino(9, "9.1.0.0");
+                string gha = t.Library(@"Pufferfish\Pufferfish.gha");
+                string ghuser = t.Library(@"Pufferfish\UserObjects\Tween.ghuser");
+                string pkgGha = t.Package(9, "Mixed", "1.0.0", "Mixed.gha", "Extra.ghpy");
+                t.Active(9, "Mixed", "1.0.0");
+                MachineHost host = Host(t);
+                ScanResult scan = host.Scan();
+                PluginEntry lib = scan.Entries.Single(e => e.Name == "Pufferfish");
+                PluginEntry pkg = scan.Entries.Single(e => e.Name == "Mixed");
+                Assert.Equal(PluginKinds.Gha | PluginKinds.Objects, lib.Kinds);
+                Assert.True(lib.SwitchesAllRhinos);
+                Assert.False(pkg.SwitchesAllRhinos);
+
+                // Only the gha marked in Rhino 9: partly off there (the object still loads).
+                File.WriteAllText(Path.ChangeExtension(gha, ".no9"), "x");
+                Assert.Equal(PluginState.Partial, host.Scan().Entries.Single(e => e.Name == "Pufferfish").States[9]);
+                File.Delete(Path.ChangeExtension(gha, ".no9"));
+
+                host.Apply(new[] { new StagedChange(lib, 7, false), new StagedChange(lib, 9, false), new StagedChange(pkg, 9, false) });
+
+                Assert.True(File.Exists(Path.ChangeExtension(gha, ".no6")));
+                Assert.True(File.Exists(Path.ChangeExtension(gha, ".no9")));
+                Assert.True(File.Exists(ghuser + ".disabled"));
+                Assert.True(File.Exists(Path.Combine(pkgGha, "Extra.ghpy.disabled")));
+                Assert.True(File.Exists(Path.Combine(pkgGha, "Mixed.no9")));
+                scan = host.Scan();
+                Assert.Equal(PluginState.Off, scan.Entries.Single(e => e.Name == "Pufferfish").States[7]);
+                Assert.Equal(PluginState.Off, scan.Entries.Single(e => e.Name == "Mixed").States[9]);
+            }
+        }
+
+        [Fact]
         public void Path_guard_allows_only_the_disabled_rename_of_a_user_object()
         {
             using (var t = new TempTree())

@@ -40,10 +40,21 @@ namespace Grid.GhPluginManager.Core
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
 
         /// <summary>Off when every object is renamed to .disabled, Partial when some are, On otherwise.</summary>
-        public static PluginState ObjectState(IReadOnlyList<string> objects)
+        public static PluginState ObjectState(IReadOnlyList<string> objects) => PartsState(new string[0], null, objects);
+
+        public static int ObjectsOff(IEnumerable<string> objects) =>
+            objects.Count(o => !File.Exists(o) && File.Exists(o + DisabledExtension));
+
+        /// <summary>
+        /// One state from every switchable part: each .gha (its marker for this Rhino), each user object (renamed or
+        /// not), plus <paramref name="extraOff"/> of <paramref name="extraTotal"/> more parts (the .rhp files).
+        /// </summary>
+        public static PluginState PartsState(IReadOnlyList<string> ghas, string markerExtension, IReadOnlyList<string> objects,
+            int extraOff = 0, int extraTotal = 0)
         {
-            int off = objects.Count(o => !File.Exists(o) && File.Exists(o + DisabledExtension));
-            return off == 0 ? PluginState.On : off == objects.Count ? PluginState.Off : PluginState.Partial;
+            int off = (markerExtension == null ? 0 : ghas.Count(g => File.Exists(Path.ChangeExtension(g, markerExtension))))
+                      + ObjectsOff(objects) + extraOff;
+            return PluginEntry.Combine(off, ghas.Count + objects.Count + extraTotal);
         }
 
         public static List<PluginEntry> Scan(PluginRoot root, IReadOnlyList<RhinoInstall> installs, Func<string, string> fileVersion)
@@ -64,7 +75,7 @@ namespace Grid.GhPluginManager.Core
                 List<string> files = YakPackageScanner.SafeFilesRecursive(dir);
                 List<string> ghas = files.Where(f => f.EndsWith(".gha", StringComparison.OrdinalIgnoreCase)).ToList();
                 if (ghas.Count > 0)
-                    entries.Add(Build(root, ghas, dir, installs, fileVersion));
+                    entries.Add(Build(root, ghas, dir, installs, fileVersion, ObjectFilesIn(files)));
                 else if (files.Any(IsAnyUserObject))
                     entries.Add(BuildObjects(root, dir, files, installs));
             }
@@ -93,7 +104,7 @@ namespace Grid.GhPluginManager.Core
         }
 
         static PluginEntry Build(PluginRoot root, List<string> ghas, string folder, IReadOnlyList<RhinoInstall> installs,
-            Func<string, string> fileVersion)
+            Func<string, string> fileVersion, List<string> objects = null)
         {
             string main = ghas.Count == 1 ? ghas[0] : null;
             string relative = PathUtil.Relative(folder ?? ghas[0], File.Exists(root.Path) ? Path.GetDirectoryName(root.Path) : root.Path);
@@ -110,10 +121,15 @@ namespace Grid.GhPluginManager.Core
                 Version = main != null ? fileVersion(main) : null,
             };
             entry.GhaFiles.AddRange(ghas);
+            if (objects != null && objects.Count > 0)
+            {
+                entry.ObjectFiles.AddRange(objects);
+                entry.Kinds |= PluginKinds.Objects;
+            }
             entry.Markers.AddRange(MarkersNextTo(ghas));
             foreach (RhinoInstall install in installs)
                 if (root.Rhinos.Contains(install.Major))
-                    entry.States[install.Major] = StateOf(ghas, install.MarkerExtension);
+                    entry.States[install.Major] = PartsState(ghas, install.MarkerExtension, entry.ObjectFiles);
             return entry;
         }
 

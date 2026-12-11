@@ -16,8 +16,9 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
 - **What the app may change (Phase 2):** `.noN` markers next to a `.gha` (`ChangePlanner`), and the HKCU value
   `...\<v>.0\Global Options\Plug-ins\<guid>\LoadProtection` ("2" = off, removed = on). Nothing else of Rhino's:
   never `settings-Scheme__*.xml`, never `Plug-Ins\<guid>\LoadMode`, never rename or delete a `.gha`/`.rhp`.
-  The one rename: a plug-in made only of `.ghuser`/`.ghpy` goes `X.ghpy` ↔ `X.ghpy.disabled` (no marker stops those);
-  in a shared folder (Libraries) that switches every Rhino together (`PluginEntry.SwitchesAllRhinos`).
+  The one rename: a plug-in's `.ghuser`/`.ghpy` (alone or next to its `.gha`/`.rhp`) go `X.ghpy` ↔ `X.ghpy.disabled`
+  (no marker stops those); in a shared folder (Libraries) the whole plug-in then switches every Rhino together
+  (`PluginEntry.SwitchesAllRhinos`).
 - `.rhp` changes are refused while that Rhino runs (Rhino writes its plug-in settings when it closes).
 - Anything elevated goes through `Core/PathGuard.cs`: only create/delete a small `.no6`–`.no9` next to an existing
   `.gha`, or rename `X.ghuser`/`X.ghpy` ↔ the same name + `.disabled` in place; full local path, no links. Registry operations never run elevated (another account's HKCU).

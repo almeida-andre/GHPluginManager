@@ -28,7 +28,7 @@ time Rhino starts.
 | Part | Off | On | Proven |
 |---|---|---|---|
 | `.gha` | creates `X.no6` / `X.no8` / `X.no9` next to every `.gha` of the plug-in (for that Rhino) | deletes that marker | Rhino 9.1: Heron skipped with the marker, loaded without it |
-| `.ghuser` / `.ghpy` (plug-ins made only of these) | renames each to `X.ghpy.disabled`; in Libraries this turns it off in **every** Rhino at once (one click stages all versions) | renames back | Rhino 9.1: Docofossor's 38 components gone when renamed (a marker did nothing) |
+| `.ghuser` / `.ghpy` (alone, or next to the plug-in's `.gha` / `.rhp`) | renames each to `X.ghpy.disabled`; in Libraries this turns the plug-in off in **every** Rhino at once (one click stages all versions, markers included) | renames back | Rhino 9.1: Docofossor's 38 components gone when renamed (a marker did nothing) |
 | `.rhp` | `HKCU\SOFTWARE\McNeel\Rhinoceros\<v>.0\Global Options\Plug-ins\<guid>` `LoadProtection` = `"2"` (what Options › Plug-ins writes) | removes the value | Rhino 9.1: not loaded, not even by one of its commands |
 
 - Nothing is moved, renamed or deleted except markers and the `.disabled` rename of user objects. The app's markers contain the text `Grid.GhPluginManager`; it
@@ -84,7 +84,8 @@ time Rhino starts.
 | `.rhp` | `HKCU` and `HKLM` `SOFTWARE\McNeel\Rhinoceros\<v>.0\Plug-Ins\<guid>` (`Name`, `LoadMode`, `DirectoryInstall`, `UpdateURL`, `PlugIn\FileName`) | that version |
 
 Grasshopper skips `X.gha` when `X.no6` (Rhino 7 and 8.0–8.7), `X.no8` (Rhino 8.8+) or `X.no9` (Rhino 9) sits next to it.
-`.ghuser` and `.ghpy` files ignore markers; a plug-in made only of them is turned off by renaming them to `.disabled`.
+`.ghuser` and `.ghpy` files ignore markers; they are turned off by renaming them to `.disabled` (also when the plug-in
+has a `.gha`, e.g. Pufferfish, whose user objects would otherwise keep loading).
 
 ## Use
 

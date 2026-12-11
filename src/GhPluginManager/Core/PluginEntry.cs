@@ -148,8 +148,8 @@ namespace Grid.GhPluginManager.Core
         public List<string> GhaFiles { get; } = new List<string>();
 
         /// <summary>
-        /// For a plug-in made only of .ghuser / .ghpy files: those files by their on name (X.ghuser). Off = renamed to
-        /// X.ghuser.disabled. Empty when the plug-in also has a .gha or .rhp (those are switched instead).
+        /// The plug-in's .ghuser / .ghpy files by their on name (X.ghuser), alone or next to its .gha / .rhp. Off =
+        /// renamed to X.ghuser.disabled (no marker stops them).
         /// </summary>
         public List<string> ObjectFiles { get; } = new List<string>();
 

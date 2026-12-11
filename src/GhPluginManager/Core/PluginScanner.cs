@@ -133,8 +133,8 @@ namespace Grid.GhPluginManager.Core
                     continue;
                 string marker = installs.First(i => i.Major == rhino).MarkerExtension;
                 List<RhpRecord> rhps = package.Rhps.Where(r => r.Rhino == rhino).ToList();
-                int off = package.GhaFiles.Count(g => File.Exists(Path.ChangeExtension(g, marker))) + rhps.Count(r => r.IsDisabled);
-                package.States[rhino] = PluginEntry.Combine(off, package.GhaFiles.Count + rhps.Count);
+                package.States[rhino] = GhaScanner.PartsState(package.GhaFiles, marker, package.ObjectFiles,
+                    rhps.Count(r => r.IsDisabled), rhps.Count);
             }
         }
 

@@ -170,12 +170,9 @@ namespace Grid.GhPluginManager.Core
                           | (hasObjects ? PluginKinds.Objects : PluginKinds.None);
             if (entry.Kinds == PluginKinds.None)
                 entry.Notes.Add("No .gha, .rhp, .ghuser or .ghpy file in the package.");
-            else if (entry.Kinds == PluginKinds.Objects)
-                entry.ObjectFiles.AddRange(GhaScanner.ObjectFilesIn(files));
+            entry.ObjectFiles.AddRange(GhaScanner.ObjectFilesIn(files));
             entry.Markers.AddRange(GhaScanner.MarkersNextTo(entry.GhaFiles));
-            entry.States[install.Major] = entry.GhaFiles.Count > 0 ? GhaScanner.StateOf(entry.GhaFiles, install.MarkerExtension)
-                : entry.ObjectFiles.Count > 0 ? GhaScanner.ObjectState(entry.ObjectFiles)
-                : PluginState.On;
+            entry.States[install.Major] = GhaScanner.PartsState(entry.GhaFiles, install.MarkerExtension, entry.ObjectFiles);
 
             // Turned off, then updated: the new version folder came without the marker the old one has.
             if (entry.GhaFiles.Count > 0 && entry.States[install.Major] == PluginState.On)
