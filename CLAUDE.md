@@ -19,6 +19,8 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
 - `.rhp` changes are refused while that Rhino runs (Rhino writes its plug-in settings when it closes).
 - Anything elevated goes through `Core/PathGuard.cs`: only create/delete a small `.no6`–`.no9` next to an existing
   `.gha`, full local path, no links. Registry operations never run elevated (another account's HKCU).
+- Network: only `YakUpdateChecker.FetchFromServer` (GET yak.rhino3d.com/versions/<name>, package names only), cached
+  24 h. Tests and the sandbox give it a fake server; never let them go online.
 - Core and UI hold no Rhino types. Registry access goes through `IRegistryReader` / `IRegistryWriter`
   (`WindowsRegistry`, `MemoryRegistry`).
 - Files the app writes: `AtomicFile.TempFor` then `AtomicFile.ReplaceWith`.

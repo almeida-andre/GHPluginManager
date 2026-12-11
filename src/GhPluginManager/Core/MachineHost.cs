@@ -21,6 +21,9 @@ namespace Grid.GhPluginManager.Core
 
         /// <summary>Writes the changes: markers as the user (one administrator prompt for the rest), .rhp settings in HKCU.</summary>
         ApplyReport Apply(IReadOnlyList<StagedChange> changes);
+
+        /// <summary>Package versions on yak.rhino3d.com (cached for a day); null when the host has none.</summary>
+        YakUpdateChecker Updates { get; }
     }
 
     /// <summary>Where the app keeps its own files.</summary>
@@ -36,6 +39,7 @@ namespace Grid.GhPluginManager.Core
         public static string BackupRoot => Path.Combine(LocalData, "backup");
         public static string ErrorLogFile => Path.Combine(LocalData, "errors.log");
         public static string ProfilesFile => Path.Combine(RoamingData, "profiles.json");
+        public static string YakCacheFile => Path.Combine(LocalData, "yak-cache.json");
 
         /// <summary>Operations handed to the elevated copy of the app (Phase 2; deleted after each Apply).</summary>
         public static string TempFolder => Path.Combine(Path.GetTempPath(), "Grid.GhPluginManager");
@@ -56,8 +60,10 @@ namespace Grid.GhPluginManager.Core
         /// <param name="elevator">Runs denied file operations as administrator.</param>
         /// <param name="dataFolder">Holds changes.log and backup\ (the app's LocalData folder unless the sandbox moves it).</param>
         public MachineHost(PluginPaths paths, IRegistryReader registry, Func<string, string> fileVersion,
-            Func<IReadOnlyList<int>> running, ProfileStore profiles, IRegistryWriter writer, IElevator elevator, string dataFolder)
+            Func<IReadOnlyList<int>> running, ProfileStore profiles, IRegistryWriter writer, IElevator elevator, string dataFolder,
+            YakUpdateChecker updates = null)
         {
+            Updates = updates;
             _paths = paths;
             _registry = registry;
             _fileVersion = fileVersion;
@@ -73,12 +79,15 @@ namespace Grid.GhPluginManager.Core
         {
             var registry = new WindowsRegistry();
             return new MachineHost(PluginPaths.ForThisMachine(), registry, FileVersionOf, RunningRhinoVersions,
-                new ProfileStore(AppPaths.ProfilesFile), registry, elevator, AppPaths.LocalData);
+                new ProfileStore(AppPaths.ProfilesFile), registry, elevator, AppPaths.LocalData,
+                new YakUpdateChecker(AppPaths.YakCacheFile, YakUpdateChecker.FetchFromServer));
         }
 
         public ProfileStore Profiles { get; }
 
         public ChangePlanner Planner { get; private set; }
+
+        public YakUpdateChecker Updates { get; }
 
         public ScanResult Scan()
         {

@@ -31,6 +31,16 @@ forgets them. Changes take effect the next time Rhino starts.
   off again; you still click Apply.
 - Every change is logged in `%LOCALAPPDATA%\Grid\GhPluginManager\changes.log`; deleted markers are copied to `backup\`.
 
+## Updates
+
+- **Check updates** asks `https://yak.rhino3d.com/versions/<name>` (public, no account; only package names are sent)
+  about every Package Manager plug-in. The window also does it on its own when opened, at most once a day.
+- A package shows **UPDATE x.y** when the server has a newer Windows (or any-platform), non-beta version built for
+  that Rhino: `any`, an older Rhino (`rh8_12` fits Rhino 9), or the same Rhino up to its minor version (`rh8_12` needs
+  8.12+). The tooltip also names a newer version that needs a newer Rhino. Filter: *Update available*.
+- Answers are cached in `%LOCALAPPDATA%\Grid\GhPluginManager\yak-cache.json` for 24 hours.
+- Installing stays with Rhino's Package Manager. food4rhino has no API: the row menu has **Search food4rhino**.
+
 ## Where it looks
 
 | What | Where | Rhino |
@@ -46,7 +56,8 @@ Grasshopper skips `X.gha` when `X.no6` (Rhino 7 and 8.0–8.7), `X.no8` (Rhino 8
 ## Use
 
 - Start Menu › **GRID GH Plug-in Manager** (after `.\build.ps1`).
-- `Grid.GhPluginManager.exe --scan-report x.tsv` writes everything it finds to a tab-separated file and exits.
+- `Grid.GhPluginManager.exe --scan-report x.tsv` writes everything it finds to a tab-separated file and exits (last
+  column: newer version on the package server; it asks the server about packages not checked in the last day).
 
 ## Build
 

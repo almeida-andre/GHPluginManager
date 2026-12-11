@@ -85,6 +85,10 @@
                 <Setter Property="Background" Value="#18181B"/>
                 <Setter Property="TextElement.Foreground" Value="White"/>
             </Style>
+            <Style x:Key="BadgeUpdate" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#DCFCE7"/>
+                <Setter Property="TextElement.Foreground" Value="#166534"/>
+            </Style>
             <Style x:Key="BadgeOff" TargetType="Border" BasedOn="{StaticResource Badge}">
                 <Setter Property="Background" Value="#E4E4E7"/>
                 <Setter Property="TextElement.Foreground" Value="#3F3F46"/>
@@ -252,6 +256,7 @@
                             <MenuItem Header="Open folder" Click="OpenFolder_Click"/>
                             <MenuItem Header="Open examples folder" Click="OpenExamples_Click" IsEnabled="{Binding HasExamples}"/>
                             <MenuItem Header="Open website" Click="OpenWebsite_Click" IsEnabled="{Binding HasWebsite}"/>
+                            <MenuItem Header="Search food4rhino" Click="SearchFood4Rhino_Click"/>
                             <Separator/>
                             <MenuItem Header="Copy path" Click="CopyPath_Click"/>
                             <MenuItem Header="Copy name" Click="CopyName_Click"/>
@@ -300,6 +305,10 @@
                                 <Border Style="{StaticResource BadgePending}" ToolTip="{Binding PendingToolTip}"
                                         Visibility="{Binding HasChange, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="PENDING"/>
+                                </Border>
+                                <Border Style="{StaticResource BadgeUpdate}" ToolTip="{Binding UpdateToolTip}"
+                                        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding UpdateLabel}"/>
                                 </Border>
                                 <Border Style="{StaticResource BadgeOff}" Visibility="{Binding AnyOff, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="OFF"/>
@@ -410,14 +419,19 @@
                           ItemsSource="{Binding StateOptions}" SelectedItem="{Binding StateOption}"
                           DisplayMemberPath="Label" ToolTip="Show only plug-ins in this state (in the Rhino versions chosen below)"/>
 
-                <Button Grid.Column="5" Style="{StaticResource ToolButton}" Command="{Binding Refresh}"
-                        ToolTip="Read the plug-in folders and the registry again (F5)">
-                    <Viewbox Style="{StaticResource Icon24}">
-                        <Canvas Width="24" Height="24">
-                            <Path Style="{StaticResource IconPath}" Data="M 19 12 A 7 7 0 1 1 16.95 7.05 M 17.5 3 L 17.5 7.5 L 13 7.5"/>
-                        </Canvas>
-                    </Viewbox>
-                </Button>
+                <StackPanel Grid.Column="5" Orientation="Horizontal">
+                    <Button Style="{StaticResource SecondaryButton}" Content="{Binding CheckUpdatesLabel}" Margin="0,0,8,0"
+                            Command="{Binding CheckUpdates}" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Ask Rhino's package server (yak.rhino3d.com) for newer versions of the Package Manager plug-ins. Only package names are sent."/>
+                    <Button Style="{StaticResource ToolButton}" Command="{Binding Refresh}"
+                            ToolTip="Read the plug-in folders and the registry again (F5)">
+                        <Viewbox Style="{StaticResource Icon24}">
+                            <Canvas Width="24" Height="24">
+                                <Path Style="{StaticResource IconPath}" Data="M 19 12 A 7 7 0 1 1 16.95 7.05 M 17.5 3 L 17.5 7.5 L 13 7.5"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!-- Rhino versions: none chosen = all -->

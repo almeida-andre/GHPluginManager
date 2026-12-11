@@ -35,7 +35,35 @@ namespace Grid.GhPluginManager.Sandbox
         public MachineHost Host(IReadOnlyList<int> running = null) =>
             new MachineHost(Paths, Registry, f => _versions.TryGetValue(f, out string v) ? v : null,
                 () => running ?? new int[0], new ProfileStore(Path.Combine(Dir, "profiles.json")), Registry, null,
-                Path.Combine(Dir, "data"));
+                Path.Combine(Dir, "data"), Updates());
+
+        /// <summary>A package server that knows three packages; asked once up front, so the window never goes online.</summary>
+        YakUpdateChecker Updates()
+        {
+            var server = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Heron"] = Releases(("0.6.0", "rh9_0"), ("0.5.3", "rh8_12"), ("0.5.2", "rh8_12")),
+                ["Bowerbird"] = Releases(("2.13.0", "rh8_0"), ("2.12.0.0", "rh8_0"), ("2.8.0", "any")),
+                ["Biomorpher"] = Releases(("0.7.1", "any")),
+            };
+            var checker = new YakUpdateChecker(Path.Combine(Dir, @"data\yak-cache.json"),
+                name => server.TryGetValue(name, out string json) ? json : null, () => new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc));
+            var names = new List<string>();
+            foreach (string rhino in Directory.GetDirectories(Paths.PackagesRoot))
+                foreach (string package in Directory.GetDirectories(rhino))
+                    names.Add(Path.GetFileName(package));
+            checker.Refresh(names, true);
+            return checker;
+        }
+
+        static string Releases(params (string Version, string Rhino)[] releases)
+        {
+            var items = new List<string>();
+            foreach (var r in releases)
+                items.Add("{\"version\":\"" + r.Version + "\",\"prerelease\":false,\"distributions\":[{\"rhino_version\":\""
+                          + r.Rhino + "\",\"platform\":\"win\"}]}");
+            return "[" + string.Join(",", items) + "]";
+        }
 
         string RhinoDir(int major) => Path.Combine(Dir, @"Program Files\Rhino " + major);
 

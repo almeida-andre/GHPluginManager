@@ -65,6 +65,13 @@ namespace Grid.GhPluginManager.UI
                 Start(url, null);
         }
 
+        void SearchFood4Rhino_Click(object sender, RoutedEventArgs e)
+        {
+            string url = RowOf(sender)?.Food4RhinoSearch;
+            if (url != null)
+                Start(url, null);
+        }
+
         void CopyPath_Click(object sender, RoutedEventArgs e) => Copy(RowOf(sender)?.Entry.Location);
 
         void CopyName_Click(object sender, RoutedEventArgs e) => Copy(RowOf(sender)?.Name);

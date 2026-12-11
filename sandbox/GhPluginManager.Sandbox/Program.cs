@@ -73,6 +73,9 @@ namespace Grid.GhPluginManager.Sandbox
                 vm.Apply.Execute(null);
             }),
 
+            new Scenario("updates", m => m.Host(), (vm, w) =>
+                vm.StateOption = vm.StateOptions.Single(o => o.Value == StateFilter.Updates)),
+
             new Scenario("narrow", m => m.Host(), (vm, w) =>
             {
                 w.Width = w.MinWidth;

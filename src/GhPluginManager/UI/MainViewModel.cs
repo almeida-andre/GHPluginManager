@@ -13,7 +13,7 @@ namespace Grid.GhPluginManager.UI
 
     public enum OriginFilter { ThirdParty, All, Yak, Manual, Installer, McNeel }
 
-    public enum StateFilter { Any, On, Off, Pending, Examples, Attention }
+    public enum StateFilter { Any, On, Off, Pending, Updates, Examples, Attention }
 
     public sealed class Option<T>
     {
@@ -101,6 +101,7 @@ namespace Grid.GhPluginManager.UI
                 new Option<StateFilter>(StateFilter.On, "On"),
                 new Option<StateFilter>(StateFilter.Off, "Off or partly off"),
                 new Option<StateFilter>(StateFilter.Pending, "Pending changes"),
+                new Option<StateFilter>(StateFilter.Updates, "Update available"),
                 new Option<StateFilter>(StateFilter.Examples, "Has examples"),
                 new Option<StateFilter>(StateFilter.Attention, "Needs attention"),
             };
@@ -113,7 +114,59 @@ namespace Grid.GhPluginManager.UI
             Apply = new RelayCommand(_ => ApplyChanges(), _ => PendingCount > 0);
             Discard = new RelayCommand(_ => DiscardChanges(), _ => PendingCount > 0);
             DismissReport = new RelayCommand(_ => ReportTitle = null);
+            CheckUpdates = new RelayCommand(_ => StartUpdateCheck(true), _ => !_checking && _host.Updates != null);
             Load();
+            // At most once a day on its own: only names not asked in the last 24 hours.
+            if (_host.Updates != null && _host.Updates.AnyStale(YakNames()))
+                StartUpdateCheck(false);
+        }
+
+        bool _checking;
+
+        public ICommand CheckUpdates { get; }
+
+        public string CheckUpdatesLabel => _checking ? "Checking…" : "Check updates";
+
+        IEnumerable<string> YakNames() => Rows.Select(r => r.Entry.YakName).Where(n => !string.IsNullOrEmpty(n));
+
+        /// <summary>Asks the package server in the background, then shows what it found.</summary>
+        void StartUpdateCheck(bool force)
+        {
+            YakUpdateChecker checker = _host.Updates;
+            List<string> names = YakNames().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (checker == null || names.Count == 0 || _checking)
+                return;
+            _checking = true;
+            Raise(nameof(CheckUpdatesLabel));
+            CommandManager.InvalidateRequerySuggested();
+            System.Threading.Tasks.Task.Run(() => checker.Refresh(names, force)).ContinueWith(t =>
+            {
+                _checking = false;
+                Raise(nameof(CheckUpdatesLabel));
+                CommandManager.InvalidateRequerySuggested();
+                List<string> failed = t.Exception == null ? t.Result : new List<string> { t.Exception.GetBaseException().Message };
+                ShowUpdates();
+                int updates = Rows.Count(r => r.HasUpdate);
+                int unknown = Rows.Count(r => r.Update?.NotOnServer == true);
+                Status = (updates == 0 ? "No updates" : updates + (updates == 1 ? " update" : " updates")) + " available · checked "
+                         + names.Count + " packages" + (unknown > 0 ? " (" + unknown + " not on the package server)" : "")
+                         + (failed.Count > 0 ? " · " + failed.Count + " could not be checked: " + failed[0] : "") + ".";
+            }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        /// <summary>Puts what the cache knows on each Package Manager row (no network).</summary>
+        void ShowUpdates()
+        {
+            YakUpdateChecker checker = _host.Updates;
+            if (checker == null || _scan == null)
+                return;
+            foreach (PluginRow r in Rows.Where(r => r.Entry.YakName != null && r.Entry.Origin == PluginOrigin.Yak))
+            {
+                RhinoInstall install = _scan.Installs.FirstOrDefault(i => r.Entry.States.ContainsKey(i.Major));
+                r.Update = install == null ? null : checker.For(r.Entry.YakName, r.Entry.Version, install);
+            }
+            if (_stateOption.Value == StateFilter.Updates)
+                Update();
         }
 
         /// <summary>
@@ -257,6 +310,7 @@ namespace Grid.GhPluginManager.UI
                   + (restaged == 1 ? "it" : "them") + " back on. Staged off again: review, then Apply."
                 : "Click a Rhino version in a row to turn the plug-in on or off there. Nothing is written until you click Apply.";
             RaiseCounts();
+            ShowUpdates();
 
             Rhinos.Clear();
             foreach (int rhino in RhinoInstall.Supported)
@@ -347,6 +401,7 @@ namespace Grid.GhPluginManager.UI
                 case StateFilter.On: if (!states.Any(s => s == PluginState.On)) return false; break;
                 case StateFilter.Off: if (!states.Any(s => s == PluginState.Off || s == PluginState.Partial)) return false; break;
                 case StateFilter.Pending: if (!r.HasChange) return false; break;
+                case StateFilter.Updates: if (!r.HasUpdate) return false; break;
                 case StateFilter.Examples: if (!r.HasExamples) return false; break;
                 case StateFilter.Attention: if (!r.NeedsAttention) return false; break;
             }

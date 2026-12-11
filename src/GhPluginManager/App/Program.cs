@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -11,7 +12,8 @@ namespace Grid.GhPluginManager.App
     /// <summary>
     /// GRID GH Plug-in Manager, a desktop app (runs without Rhino).
     ///   (no arguments)              opens the window
-    ///   --scan-report FILE          writes what it finds to FILE (tab-separated, opens in Excel) and exits; changes nothing
+    ///   --scan-report FILE          writes what it finds to FILE (tab-separated, opens in Excel) and exits; changes no
+    ///                               plug-in (it asks yak.rhino3d.com about packages not checked in the last day)
     ///   --apply OPSFILE             (started by the app with "runas") creates or deletes the .noN markers listed in
     ///                               OPSFILE, each checked by PathGuard, and writes the results next to it
     /// </summary>
@@ -51,24 +53,40 @@ namespace Grid.GhPluginManager.App
 
         static int ScanReport(string file)
         {
-            ScanResult scan = MachineHost.ForThisMachine().Scan();
+            MachineHost host = MachineHost.ForThisMachine();
+            ScanResult scan = host.Scan();
+            List<string> failed = host.Updates.Refresh(scan.Entries.Where(e => e.YakName != null).Select(e => e.YakName), false);
             var sb = new StringBuilder();
             foreach (RhinoInstall i in scan.Installs)
                 sb.AppendLine("RHINO\t" + i.Major + "\t" + i.Version + "\t" + i.InstallDir + "\tmarker " + i.MarkerExtension);
             foreach (PluginRoot r in scan.Roots)
                 sb.AppendLine("ROOT\t" + r.Label + "\t" + string.Join(" ", r.Rhinos) + "\t" + r.Path);
-            sb.AppendLine("Name\tType\tOrigin\tVersion\tRhino\tState\tLoads\tGHA\tRHP\tExamples\tExamplesFolder\tYakName\tGuid\tDuplicate\tNotes\tLocation");
+            sb.AppendLine("Name\tType\tOrigin\tVersion\tRhino\tState\tLoads\tGHA\tRHP\tExamples\tExamplesFolder\tYakName\tGuid\tDuplicate\tNotes\tLocation\tUpdate");
             foreach (PluginEntry e in scan.Entries)
                 sb.AppendLine(string.Join("\t", new[]
                 {
                     e.Name, e.KindLabel, e.Origin.ToString(), e.Version, e.RhinoLabel, e.StateLabel, e.LoadModeLabel,
                     e.GhaFiles.Count.ToString(), e.Rhps.Count.ToString(), e.Examples.Label, e.Examples.OpenFolder,
                     e.YakName, e.Guid, string.Join(" | ", e.Duplicates), string.Join(" | ", e.Notes), e.Location,
+                    UpdateText(host.Updates, e, scan.Installs),
                 }.Select(Cell)));
+            foreach (string f in failed)
+                sb.AppendLine("PROBLEM\tupdate check: " + Cell(f));
             foreach (string problem in scan.Problems)
                 sb.AppendLine("PROBLEM\t" + Cell(problem));
             File.WriteAllText(Path.GetFullPath(file), sb.ToString(), new UTF8Encoding(true));
             return 0;
+        }
+
+        /// <summary>"0.6.0", "not on server", or "" for a Package Manager plug-in.</summary>
+        static string UpdateText(YakUpdateChecker updates, PluginEntry e, IReadOnlyList<RhinoInstall> installs)
+        {
+            RhinoInstall install = installs.FirstOrDefault(i => e.States.ContainsKey(i.Major));
+            if (e.Origin != PluginOrigin.Yak || e.YakName == null || install == null)
+                return "";
+            YakUpdate u = updates.For(e.YakName, e.Version, install);
+            return u == null ? "" : u.NotOnServer ? "not on server"
+                : (u.Newer ?? "") + (u.NeedsNewerRhino != null ? " (" + u.NeedsNewerRhino + " needs newer Rhino)" : "");
         }
 
         /// <summary>One cell: tabs and line breaks would break the columns.</summary>

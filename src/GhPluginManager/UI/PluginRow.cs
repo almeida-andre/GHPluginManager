@@ -160,6 +160,46 @@ namespace Grid.GhPluginManager.UI
 
         public bool AnyOff => Entry.States.Values.Any(s => s == PluginState.Off);
         public bool IsOffBeforeUpdate => Entry.OffBeforeUpdate.Count > 0;
+
+        YakUpdate _update;
+
+        /// <summary>What yak.rhino3d.com offers (from the cache); null for plug-ins not from the Package Manager.</summary>
+        public YakUpdate Update
+        {
+            get => _update;
+            set
+            {
+                _update = value;
+                Raise(nameof(Update));
+                Raise(nameof(HasUpdate));
+                Raise(nameof(UpdateLabel));
+                Raise(nameof(UpdateToolTip));
+            }
+        }
+
+        public bool HasUpdate => _update?.Newer != null;
+        public string UpdateLabel => HasUpdate ? "UPDATE " + _update.Newer : null;
+
+        public string UpdateToolTip
+        {
+            get
+            {
+                if (_update == null)
+                    return null;
+                var lines = new List<string>();
+                if (_update.Newer != null)
+                    lines.Add("Version " + _update.Newer + " is on the package server (installed: " + _update.Current + ").");
+                if (_update.NeedsNewerRhino != null)
+                    lines.Add("Version " + _update.NeedsNewerRhino + " needs a newer Rhino than " + string.Join(", ", Entry.Rhinos) + ".");
+                if (_update.Newer != null)
+                    lines.Add("Install it with Rhino's Package Manager (_PackageManager).");
+                lines.Add("Checked " + _update.Checked.ToLocalTime().ToString("yyyy-MM-dd HH:mm") + ".");
+                return string.Join("\n", lines);
+            }
+        }
+
+        /// <summary>food4rhino search for the plug-in's name (food4rhino has no API: a link is all it gets).</summary>
+        public string Food4RhinoSearch => "https://www.food4rhino.com/en/search?search_api_fulltext=" + Uri.EscapeDataString(Entry.YakName ?? Entry.Name);
         public bool AnyPartial => Entry.States.Values.Any(s => s == PluginState.Partial);
         public bool AnyMissing => Entry.States.Values.Any(s => s == PluginState.Missing);
         public bool IsDuplicate => Entry.Duplicates.Count > 0;
