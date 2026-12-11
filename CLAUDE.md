@@ -39,4 +39,5 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
   Rhino MCP, `RhinoApp.Idle` never fires: the plug-in also writes from a 20 s timer. The MCP loads Grasshopper's DLL
   without the Grasshopper `.rhp`, so that `.rhp` reads "not loaded" there. Real GH session: Biomorpher 0.7.1 and
   Plankton 0.4.3 fail to load in Rhino 9 (shown as notes).
-- Some Libraries folders and packages hold only `.ghuser` / `.ghpy` (always load): listed as "GH objects".
+- Some Libraries folders and packages hold only `.ghuser` / `.ghpy` (always load): listed as "GH objects". Proven for
+  `.ghpy` on Rhino 9.1 (2026-12-11, Docofossor): neither `X.no9` nor `X.ghpy.no9` stops it loading.
