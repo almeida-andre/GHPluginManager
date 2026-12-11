@@ -141,6 +141,30 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="bd" Property="Background" Value="{StaticResource Hover}"/>
                                 </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="#E8EEFB"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- The plug-in's path: looks like text, underlined on hover, opens the folder. -->
+            <Style x:Key="PathLink" TargetType="Button">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <TextBlock x:Name="t" Text="{TemplateBinding Content}" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="11.5" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Background="Transparent"/>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="t" Property="TextDecorations" Value="Underline"/>
+                                    <Setter TargetName="t" Property="Foreground" Value="{StaticResource Ink}"/>
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -210,13 +234,13 @@
                  with an empty dot when off, amber when partly off. Clicking stages the opposite (black outline until
                  Apply). Cells that cannot be switched are flat and do not react. -->
             <DataTemplate x:Key="RhinoCellTemplate">
-                <Button Command="{Binding Toggle}" Margin="0,0,4,0" Focusable="False" Cursor="Hand"
+                <Button Command="{Binding Toggle}" Width="54" Margin="0,0,6,0" Focusable="False" Cursor="Hand"
                         ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200" ToolTipService.ShowOnDisabled="True">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="cell" Height="20" CornerRadius="10" Padding="4,0,8,0" Background="#DCFCE7"
                                     BorderBrush="#86EFAC" BorderThickness="1">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <Ellipse x:Name="dot" Width="10" Height="10" Fill="#16A34A" Stroke="#16A34A"
                                              StrokeThickness="1.2" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="text" Text="{Binding Text}" Margin="5,0,0,1" FontFamily="{StaticResource MonoFont}"
@@ -258,6 +282,9 @@
                                     <Setter TargetName="cell" Property="Opacity" Value="0.75"/>
                                     <Setter TargetName="cell" Property="BorderBrush" Value="Transparent"/>
                                 </Trigger>
+                                <DataTrigger Binding="{Binding IsPresent}" Value="False">
+                                    <Setter TargetName="cell" Property="Visibility" Value="Hidden"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Button.Template>
@@ -284,7 +311,7 @@
                             <ColumnDefinition Width="92"/>
                             <ColumnDefinition Width="126"/>
                             <ColumnDefinition Width="112"/>
-                            <ColumnDefinition Width="132"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="5*"/>
                             <ColumnDefinition Width="104"/>
                         </Grid.ColumnDefinitions>
@@ -306,7 +333,7 @@
                         </TextBlock>
                         <TextBlock Grid.Column="3" Text="{Binding Version}" Style="{StaticResource CellMuted}"
                                    FontFamily="{StaticResource MonoFont}" FontSize="11.5" ToolTip="{Binding Version}"/>
-                        <ItemsControl Grid.Column="4" ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource RhinoCellTemplate}"
+                        <ItemsControl Grid.Column="4" Margin="0,0,8,0" ItemsSource="{Binding Slots}" ItemTemplate="{StaticResource RhinoCellTemplate}"
                                       Focusable="False" VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -342,9 +369,8 @@
                                     <TextBlock Text="NOTE"/>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding LocationText}" Style="{StaticResource CellMuted}" Margin="0"
-                                       FontFamily="{StaticResource MonoFont}" FontSize="11.5" TextTrimming="CharacterEllipsis"
-                                       ToolTip="{Binding LocationToolTip}"/>
+                            <Button Style="{StaticResource PathLink}" Content="{Binding LocationText}" HorizontalAlignment="Left"
+                                    Click="OpenFolder_Click" ToolTip="{Binding PathToolTip}"/>
                         </DockPanel>
                         <Button Grid.Column="6" Style="{StaticResource ExamplesButton}" Content="{Binding ExamplesLabel}"
                                 Click="OpenExamples_Click" ToolTip="{Binding ExamplesToolTip}"
@@ -518,7 +544,7 @@
                                     <ColumnDefinition Width="92"/>
                                     <ColumnDefinition Width="126"/>
                                     <ColumnDefinition Width="112"/>
-                                    <ColumnDefinition Width="132"/>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="5*"/>
                                     <ColumnDefinition Width="104"/>
                                 </Grid.ColumnDefinitions>
@@ -534,9 +560,21 @@
                                 <Button Grid.Column="3" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Version">
                                     <TextBlock><Run Text="VERSION"/><Run Text="{Binding Arrows[Version], Mode=OneWay}"/></TextBlock>
                                 </Button>
-                                <TextBlock Grid.Column="4" Text="ON IN RHINO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
-                                           VerticalAlignment="Center"
-                                           ToolTip="One switch per Rhino version. Green: loads there. Grey: off. Amber: partly off. Click to switch (written when you click Apply)."/>
+                                <ItemsControl Grid.Column="4" Margin="0,0,8,0" ItemsSource="{Binding Columns}" Focusable="False" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource ColumnHeader}" Width="60" Tag="{Binding}" Click="ColumnHeader_Click"
+                                                    ToolTip="Switches for this Rhino version. Green: loads. Grey: off. Amber: partly off. Click a switch to change it (written when you click Apply); click here to turn the selected (or all shown) plug-ins on or off in this Rhino.">
+                                                <TextBlock><Run Text="RHINO "/><Run Text="{Binding Mode=OneWay}"/><Run Text=" ▾"/></TextBlock>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <TextBlock Grid.Column="5" Text="STATUS AND LOCATION" TextTrimming="CharacterEllipsis" FontSize="11" FontWeight="SemiBold"
                                            Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                                 <Button Grid.Column="6" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Examples"
@@ -546,7 +584,8 @@
                             </Grid>
                         </Border>
 
-                        <ListBox Grid.Row="1" x:Name="List" ItemsSource="{Binding Shown}"
+                        <ListBox Grid.Row="1" x:Name="List" ItemsSource="{Binding Shown}" SelectionMode="Extended"
+                                 SelectionChanged="List_SelectionChanged"
                                  ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource PluginItem}"
                                  BorderThickness="0" Background="Transparent" Margin="0,0,0,4"
                                  ScrollViewer.VerticalScrollBarVisibility="Visible"

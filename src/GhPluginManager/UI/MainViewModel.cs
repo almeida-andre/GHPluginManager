@@ -303,9 +303,14 @@ namespace Grid.GhPluginManager.UI
             _scan = _host.Scan();
             Rows.Clear();
             _batch = true;
+            // One switch column per Rhino version that has plug-ins, so the same version lines up in every row.
+            List<int> columns = RhinoInstall.Supported.Where(r => _scan.Entries.Any(x => x.States.ContainsKey(r))).ToList();
+            Columns.Clear();
+            foreach (int r in columns)
+                Columns.Add(r);
             foreach (PluginEntry e in _scan.Entries)
             {
-                var row = new PluginRow(e, _scan.Installs, c => _host.Planner?.Describe(c), StagedChanged);
+                var row = new PluginRow(e, _scan.Installs, c => _host.Planner?.Describe(c), StagedChanged, columns, CellClicked);
                 // A package update brought back a plug-in the user had turned off: stage it off again.
                 foreach (int rhino in e.OffBeforeUpdate)
                     row.Stage(rhino, false);
@@ -414,6 +419,80 @@ namespace Grid.GhPluginManager.UI
                 case StateFilter.Attention: if (!r.NeedsAttention) return false; break;
             }
             return TextFilter.Matches(_search, e.Name, e.Authors, e.Location, e.YakName, e.Description, e.Guid);
+        }
+
+        // ---------------------------------------------------------------- switch columns and selection
+
+        /// <summary>The Rhino versions shown as switch columns (one per version that has plug-ins).</summary>
+        public ObservableCollection<int> Columns { get; } = new ObservableCollection<int>();
+
+        List<PluginRow> _selected = new List<PluginRow>();
+
+        /// <summary>Rows selected in the list (Shift/Ctrl click); the window sets it.</summary>
+        public IReadOnlyList<PluginRow> SelectedRows
+        {
+            get => _selected;
+            set
+            {
+                _selected = value?.ToList() ?? new List<PluginRow>();
+                Raise(nameof(SelectedRows));
+            }
+        }
+
+        /// <summary>
+        /// A click on a switch: toggles it, and when the row is one of several selected, gives every selected row the
+        /// same state for that Rhino.
+        /// </summary>
+        public void CellClicked(PluginRow row, int rhino)
+        {
+            row.Toggle(rhino);
+            if (_selected.Count < 2 || !_selected.Contains(row))
+                return;
+            bool on = row.ShownOn(rhino);
+            int changed = StageAll(_selected.Where(r => r != row), rhino, on) + 1;
+            Status = "Rhino " + rhino + ": " + changed + " selected plug-ins staged " + (on ? "on" : "off") + ". Review, then Apply.";
+        }
+
+        /// <summary>The column menu: turns the selected rows (or, with none selected, the rows shown) on or off in one Rhino.</summary>
+        public void SetColumn(int rhino, bool on)
+        {
+            List<PluginRow> rows = (_selected.Count > 0 ? _selected : Shown.Cast<PluginRow>().ToList())
+                .Where(r => r.Entry.CanToggle(rhino)).ToList();
+            int changed = StageAll(rows, rhino, on);
+            Status = "Rhino " + rhino + ": " + (changed == 0 ? "nothing to change"
+                         : changed + (changed == 1 ? " plug-in" : " plug-ins") + " staged " + (on ? "on" : "off") + ". Review, then Apply") + ".";
+        }
+
+        /// <summary>"selected" or "shown": what the column menu acts on.</summary>
+        public string ColumnTarget(int rhino)
+        {
+            List<PluginRow> rows = _selected.Count > 0 ? _selected : Shown.Cast<PluginRow>().ToList();
+            int n = rows.Count(r => r.Entry.CanToggle(rhino));
+            return n + (_selected.Count > 0 ? " selected" : " shown");
+        }
+
+        /// <summary>Stages <paramref name="on"/> in each row that can switch there; returns how many changed what they show.</summary>
+        int StageAll(IEnumerable<PluginRow> rows, int rhino, bool on)
+        {
+            int changed = 0;
+            _batch = true;
+            try
+            {
+                foreach (PluginRow r in rows.Where(r => r.Entry.CanToggle(rhino)))
+                {
+                    if (r.ShownOn(rhino) != on)
+                        changed++;
+                    r.Stage(rhino, on);
+                }
+            }
+            finally
+            {
+                _batch = false;
+            }
+            RaiseCounts();
+            if (_stateOption.Value == StateFilter.Pending)
+                Update();
+            return changed;
         }
 
         // ---------------------------------------------------------------- profiles

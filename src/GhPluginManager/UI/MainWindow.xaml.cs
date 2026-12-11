@@ -2,7 +2,9 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace Grid.GhPluginManager.UI
@@ -63,6 +65,26 @@ namespace Grid.GhPluginManager.UI
             string url = RowOf(sender)?.WebsiteUrl;
             if (url != null)
                 Start(url, null);
+        }
+
+        void List_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            ((MainViewModel)DataContext).SelectedRows = List.SelectedItems.Cast<PluginRow>().ToList();
+
+        /// <summary>A Rhino column title: a small menu to turn the selected (or all shown) plug-ins on or off there.</summary>
+        void ColumnHeader_Click(object sender, RoutedEventArgs e)
+        {
+            var button = (Button)sender;
+            int rhino = (int)button.Tag;
+            var vm = (MainViewModel)DataContext;
+            string target = vm.ColumnTarget(rhino);
+            var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var on = new MenuItem { Header = "Turn " + target + " on in Rhino " + rhino };
+            on.Click += (s, a) => vm.SetColumn(rhino, true);
+            var off = new MenuItem { Header = "Turn " + target + " off in Rhino " + rhino };
+            off.Click += (s, a) => vm.SetColumn(rhino, false);
+            menu.Items.Add(on);
+            menu.Items.Add(off);
+            menu.IsOpen = true;
         }
 
         void DeleteProfile_Click(object sender, RoutedEventArgs e)

@@ -14,10 +14,16 @@ It shows:
 
 ## Turning plug-ins on and off
 
-Each row has one switch per Rhino version in the **ON IN RHINO** column: green with a filled dot = loads there, grey
-with an empty dot = off, amber = partly off, red = registered but the file is missing. Click a switch to stage the
-opposite state (black outline until Apply); **Apply** writes all pending changes, **Discard** forgets them. Changes take
-effect the next time Rhino starts.
+Each Rhino version that has plug-ins gets its own column (**RHINO 7**, **RHINO 9**) with one switch per row: green
+with a filled dot = loads there, grey with an empty dot = off, amber = partly off, red = registered but the file is
+missing; empty where the plug-in is not installed for that Rhino. Click a switch to stage the opposite state (black
+outline until Apply); **Apply** writes all pending changes, **Discard** forgets them. Changes take effect the next
+time Rhino starts.
+
+- **Several at once:** select rows with Ctrl+click or Shift+click (Ctrl+A for all), then click a switch in one of the
+  selected rows: every selected row gets the same state in that Rhino. Or click a column title (**RHINO 9 ▾**) for
+  *Turn selected on/off* (all rows shown when none is selected).
+- **Path:** click the path in *Status and location* to open the folder in Explorer.
 
 | Part | Off | On | Proven |
 |---|---|---|---|

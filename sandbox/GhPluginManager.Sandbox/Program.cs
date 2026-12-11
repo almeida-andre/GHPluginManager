@@ -95,6 +95,23 @@ namespace Grid.GhPluginManager.Sandbox
                 vm.StateOption = vm.StateOptions.Single(o => o.Value == StateFilter.Pending);
             }),
 
+            // Three rows selected (Ctrl click), then one Rhino 9 switch clicked: all three are staged off there.
+            new Scenario("batch", m => m.Host(), (vm, w) =>
+            {
+                var names = new[] { "Ankylosaurus", "GridTools", "Ladybug.Grasshopper" };
+                var rows = vm.Shown.Cast<PluginRow>().Where(r => names.Contains(r.Name)).ToList();
+                // Show the window (off screen) first: a list selects only items it has made.
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = -20000;
+                w.Top = -20000;
+                w.ShowActivated = false;
+                w.Show();
+                w.UpdateLayout();
+                foreach (PluginRow r in rows)
+                    w.List.SelectedItems.Add(r);
+                vm.CellClicked(rows[0], 9);
+            }),
+
             new Scenario("narrow", m => m.Host(), (vm, w) =>
             {
                 w.Width = w.MinWidth;

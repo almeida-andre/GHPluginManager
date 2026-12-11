@@ -16,14 +16,18 @@ namespace Grid.GhPluginManager.UI
         readonly PluginRow _row;
         readonly string _marker;
 
-        public RhinoCell(PluginRow row, int rhino, PluginState state, string marker)
+        public RhinoCell(PluginRow row, int rhino, PluginState state, string marker, bool present = true)
         {
             _row = row;
             Rhino = rhino;
             State = state;
             _marker = marker;
-            Toggle = new RelayCommand(_ => _row.Toggle(Rhino), _ => CanToggle);
+            IsPresent = present;
+            Toggle = new RelayCommand(_ => _row.Click(Rhino), _ => CanToggle);
         }
+
+        /// <summary>False for an empty slot: the plug-in is not installed for this Rhino (keeps the columns lined up).</summary>
+        public bool IsPresent { get; }
 
         public int Rhino { get; }
 
@@ -43,6 +47,8 @@ namespace Grid.GhPluginManager.UI
         {
             get
             {
+                if (!IsPresent)
+                    return null;
                 string text = "Rhino " + Rhino + ": " + Describe();
                 if (_row.Entry.Loaded.TryGetValue(Rhino, out bool loaded))
                     text += "\nLast session: " + (loaded ? "loaded" : "not loaded") + ".";
@@ -90,15 +96,31 @@ namespace Grid.GhPluginManager.UI
 
         /// <param name="describe">What Apply will do for a change (the planner).</param>
         /// <param name="changed">Called after each stage or unstage (the window recounts).</param>
+        /// <param name="columns">The Rhino versions shown as columns: one slot each, empty where it is not installed.</param>
+        /// <param name="click">A click on a switch (the window may apply it to every selected row); default: <see cref="Toggle"/>.</param>
         public PluginRow(PluginEntry entry, IReadOnlyList<RhinoInstall> installs, Func<StagedChange, string> describe = null,
-            Action changed = null)
+            Action changed = null, IReadOnlyList<int> columns = null, Action<PluginRow, int> click = null)
         {
             Entry = entry;
             _describe = describe ?? (c => "turn " + (c.TurnOn ? "on" : "off"));
             _changed = changed ?? (() => { });
+            _click = click ?? ((r, rhino) => r.Toggle(rhino));
             Cells = entry.States.Select(s => new RhinoCell(this, s.Key, s.Value,
                 installs.FirstOrDefault(i => i.Major == s.Key)?.MarkerExtension ?? ".no" + s.Key)).ToList();
+            Slots = (columns ?? entry.States.Keys.ToList())
+                .Select(r => Cells.FirstOrDefault(c => c.Rhino == r) ?? new RhinoCell(this, r, PluginState.Missing, null, false))
+                .ToList();
         }
+
+        readonly Action<PluginRow, int> _click;
+
+        /// <summary>One per column, in column order; empty slots where the plug-in is not installed.</summary>
+        public IReadOnlyList<RhinoCell> Slots { get; }
+
+        public void Click(int rhino) => _click(this, rhino);
+
+        /// <summary>What the switch shows for this Rhino: the pending change, else the state on disk (partly off = on).</summary>
+        public bool ShownOn(int rhino) => PendingFor(rhino) ?? Entry.IsOn(rhino);
 
         public bool HasChange => _pending.Count > 0;
 
@@ -283,6 +305,7 @@ namespace Grid.GhPluginManager.UI
         }
 
         public string LocationToolTip => Entry.Location;
+        public string PathToolTip => Entry.Location + "\nClick to open the folder.";
 
         public string ExamplesToolTip
         {
