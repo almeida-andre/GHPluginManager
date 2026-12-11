@@ -17,9 +17,36 @@ namespace Grid.GhPluginManager.Core
         object Value(RegHive hive, string path, string name);
     }
 
-    /// <summary>The real registry, 64-bit view (Rhino 7, 8 and 9 are 64-bit only).</summary>
-    public sealed class WindowsRegistry : IRegistryReader
+    /// <summary>
+    /// Writes string values under HKCU only: the one thing this app changes in the registry is Rhino's per-user load
+    /// protection of an .rhp.
+    /// </summary>
+    public interface IRegistryWriter
     {
+        /// <summary>Creates the key when needed.</summary>
+        void SetString(string path, string name, string value);
+
+        /// <summary>Nothing happens when the key or the value does not exist.</summary>
+        void DeleteValue(string path, string name);
+    }
+
+    /// <summary>The real registry, 64-bit view (Rhino 7, 8 and 9 are 64-bit only).</summary>
+    public sealed class WindowsRegistry : IRegistryReader, IRegistryWriter
+    {
+        static RegistryKey CurrentUser => RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+
+        public void SetString(string path, string name, string value)
+        {
+            using (RegistryKey key = CurrentUser.CreateSubKey(path, true))
+                key.SetValue(name, value, RegistryValueKind.String);
+        }
+
+        public void DeleteValue(string path, string name)
+        {
+            using (RegistryKey key = CurrentUser.OpenSubKey(path, true))
+                key?.DeleteValue(name, false);
+        }
+
         static RegistryKey Open(RegHive hive, string path)
         {
             try
@@ -48,8 +75,16 @@ namespace Grid.GhPluginManager.Core
     }
 
     /// <summary>A registry made of dictionaries, for the tests and the sandbox: "HKCU\path" → values and subkeys.</summary>
-    public sealed class MemoryRegistry : IRegistryReader
+    public sealed class MemoryRegistry : IRegistryReader, IRegistryWriter
     {
+        public void SetString(string path, string name, string value) => Set(RegHive.CurrentUser, path, (name, value));
+
+        public void DeleteValue(string path, string name)
+        {
+            if (_keys.TryGetValue(Id(RegHive.CurrentUser, path), out var values))
+                values.Remove(name);
+        }
+
         readonly Dictionary<string, Dictionary<string, object>> _keys =
             new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
 

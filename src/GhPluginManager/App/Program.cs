@@ -12,7 +12,8 @@ namespace Grid.GhPluginManager.App
     /// GRID GH Plug-in Manager, a desktop app (runs without Rhino).
     ///   (no arguments)              opens the window
     ///   --scan-report FILE          writes what it finds to FILE (tab-separated, opens in Excel) and exits; changes nothing
-    /// Phase 1 is read-only: nothing here writes outside the app's own folders.
+    ///   --apply OPSFILE             (started by the app with "runas") creates or deletes the .noN markers listed in
+    ///                               OPSFILE, each checked by PathGuard, and writes the results next to it
     /// </summary>
     public static class Program
     {
@@ -21,6 +22,10 @@ namespace Grid.GhPluginManager.App
         {
             try
             {
+                string ops = Arg(args, "--apply");
+                if (ops != null)
+                    return ElevatedApply.Run(Path.GetFullPath(ops),
+                        Path.Combine(AppPaths.BackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-admin"));
                 string report = Arg(args, "--scan-report");
                 if (report != null)
                     return ScanReport(report);
@@ -40,7 +45,7 @@ namespace Grid.GhPluginManager.App
                     + AppPaths.ErrorLogFile, "GH Plug-in Manager", MessageBoxButton.OK, MessageBoxImage.Error);
                 e.Handled = true;
             };
-            var window = new MainWindow(new MainViewModel(MachineHost.ForThisMachine()));
+            var window = new MainWindow(new MainViewModel(MachineHost.ForThisMachine(new ProcessElevator())));
             return app.Run(window);
         }
 

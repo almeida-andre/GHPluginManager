@@ -10,7 +10,7 @@ namespace Grid.GhPluginManager.Core
     /// <summary>
     /// The list of operations handed to the elevated copy of the app, and its answer. Plain text, one line each,
     /// tab-separated (Windows paths cannot contain tabs):
-    ///   ops-&lt;guid&gt;.txt          RENAME	source	target   |   DELETE	path
+    ///   ops-&lt;guid&gt;.txt          RENAME	source	target   |   DELETE	path   |   CREATE	path
     ///   ops-&lt;guid&gt;.result.txt   OK	index   |   ERR	index	message
     /// </summary>
     public static class OpsFile
@@ -33,9 +33,15 @@ namespace Grid.GhPluginManager.Core
         {
             var lines = new List<string> { Header };
             foreach (FileOp op in ops)
-                lines.Add(op.Kind == OpKind.Rename
-                    ? "RENAME\t" + op.Source + "\t" + op.Target
-                    : "DELETE\t" + op.Source);
+            {
+                switch (op.Kind)
+                {
+                    case OpKind.Rename: lines.Add("RENAME\t" + op.Source + "\t" + op.Target); break;
+                    case OpKind.Delete: lines.Add("DELETE\t" + op.Source); break;
+                    case OpKind.CreateMarker: lines.Add("CREATE\t" + op.Source); break;
+                    default: throw new ArgumentException("Only file operations run as administrator: " + op);
+                }
+            }
             File.WriteAllLines(path, lines, new UTF8Encoding(false));
         }
 
@@ -52,6 +58,8 @@ namespace Grid.GhPluginManager.Core
                     ops.Add(new FileOp(OpKind.Rename, parts[1], parts[2]));
                 else if (parts[0] == "DELETE" && parts.Length == 2)
                     ops.Add(new FileOp(OpKind.Delete, parts[1]));
+                else if (parts[0] == "CREATE" && parts.Length == 2)
+                    ops.Add(new FileOp(OpKind.CreateMarker, parts[1]));
                 else
                     throw new FormatException("Bad line: " + line);
             }

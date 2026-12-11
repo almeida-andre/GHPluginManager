@@ -46,6 +46,8 @@ namespace Grid.GhPluginManager.Core
             foreach (RhinoInstall install in result.Installs)
                 registered.AddRange(RhpRegistryScanner.Scan(registry, install));
             result.Entries.AddRange(MergeRhps(registered, yak, paths, result.Installs, fileVersion));
+            foreach (PluginEntry package in yak.Where(e => e.Rhps.Count > 0))
+                PackageStates(package, result.Installs);
 
             MarkDuplicates(result.Entries);
             foreach (PluginEntry entry in result.Entries)
@@ -106,7 +108,8 @@ namespace Grid.GhPluginManager.Core
                     own.Add(same);
                 }
                 same.Rhps.Add(r);
-                same.States[r.Rhino] = r.FileExists ? PluginState.On : PluginState.Missing;
+                same.States[r.Rhino] = !r.FileExists ? PluginState.Missing
+                    : PluginEntry.Combine(same.Rhps.Count(x => x.Rhino == r.Rhino && x.IsDisabled), same.Rhps.Count(x => x.Rhino == r.Rhino));
                 same.Key = "rhp:" + r.Guid.ToLowerInvariant() + ":" + same.RhinoLabel.Replace(' ', ',');
             }
             foreach (PluginEntry e in own)
@@ -116,6 +119,20 @@ namespace Grid.GhPluginManager.Core
                 e.Version = e.Rhps.Where(r => r.FileExists).Select(r => fileVersion(r.FileName)).FirstOrDefault(v => v != null);
             }
             return own;
+        }
+
+        /// <summary>A package with .rhp files: its state counts the .gha markers and the .rhp load protection together.</summary>
+        static void PackageStates(PluginEntry package, IReadOnlyList<RhinoInstall> installs)
+        {
+            foreach (int rhino in package.States.Keys.ToList())
+            {
+                if (package.States[rhino] == PluginState.Missing)
+                    continue;
+                string marker = installs.First(i => i.Major == rhino).MarkerExtension;
+                List<RhpRecord> rhps = package.Rhps.Where(r => r.Rhino == rhino).ToList();
+                int off = package.GhaFiles.Count(g => File.Exists(Path.ChangeExtension(g, marker))) + rhps.Count(r => r.IsDisabled);
+                package.States[rhino] = PluginEntry.Combine(off, package.GhaFiles.Count + rhps.Count);
+            }
         }
 
         /// <summary>The path from the known folder it is in (the longest match), or the path itself.</summary>

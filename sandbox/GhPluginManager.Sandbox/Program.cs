@@ -56,12 +56,32 @@ namespace Grid.GhPluginManager.Sandbox
 
             new Scenario("empty-search", m => m.Host(), (vm, w) => vm.Search = "nothing like this"),
 
+            new Scenario("pending", m => m.Host(), (vm, w) =>
+            {
+                Stage(vm, "Heron", 9, true);
+                Stage(vm, "LandArchTools", 9, false);
+                Stage(vm, "Human", 7, false);
+                vm.StateOption = vm.StateOptions.Single(o => o.Value == StateFilter.Pending);
+            }),
+
+            // Rhino 9 is running: the .rhp change waits, the marker is written.
+            new Scenario("not-applied", m => m.Host(running: new[] { 9 }), (vm, w) =>
+            {
+                vm.Confirm = _ => true; // the window would ask before deleting Heron's marker (not this app's)
+                Stage(vm, "LandArchTools", 9, false);
+                Stage(vm, "Heron", 9, true);
+                vm.Apply.Execute(null);
+            }),
+
             new Scenario("narrow", m => m.Host(), (vm, w) =>
             {
                 w.Width = w.MinWidth;
                 w.Height = w.MinHeight;
             }),
         };
+
+        static void Stage(MainViewModel vm, string name, int rhino, bool on) =>
+            vm.Rows.First(r => r.Name == name && r.Entry.States.ContainsKey(rhino)).Stage(rhino, on);
 
         [STAThread]
         public static int Main(string[] args)

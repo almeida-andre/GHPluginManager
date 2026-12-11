@@ -85,6 +85,10 @@
                 <Setter Property="Background" Value="#18181B"/>
                 <Setter Property="TextElement.Foreground" Value="White"/>
             </Style>
+            <Style x:Key="BadgeOff" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#E4E4E7"/>
+                <Setter Property="TextElement.Foreground" Value="#3F3F46"/>
+            </Style>
             <Style x:Key="BadgeWarn" TargetType="Border" BasedOn="{StaticResource Badge}">
                 <Setter Property="Background" Value="#FEF3C7"/>
                 <Setter Property="TextElement.Foreground" Value="#92400E"/>
@@ -198,28 +202,46 @@
                 </Setter>
             </Style>
 
-            <!-- One Rhino version in a row: black when it loads there, struck through when off -->
+            <!-- One Rhino version in a row: black when it loads there, struck through when off. A button: clicking it
+                 stages the opposite (black outline until Apply). Plug-ins that cannot be switched show a plain cell. -->
             <DataTemplate x:Key="RhinoCellTemplate">
-                <Border x:Name="cell" Background="#F4F4F5" CornerRadius="4" Padding="5,1,5,2" Margin="0,0,3,0"
-                        ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200">
-                    <TextBlock x:Name="text" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
-                               FontWeight="SemiBold" Foreground="#18181B"/>
-                </Border>
-                <DataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding IsOff}" Value="True">
-                        <Setter TargetName="text" Property="Foreground" Value="#A1A1AA"/>
-                        <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough"/>
-                        <Setter TargetName="cell" Property="Background" Value="Transparent"/>
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding IsPartial}" Value="True">
-                        <Setter TargetName="cell" Property="Background" Value="#FEF3C7"/>
-                        <Setter TargetName="text" Property="Foreground" Value="#92400E"/>
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                        <Setter TargetName="cell" Property="Background" Value="#FEE2E2"/>
-                        <Setter TargetName="text" Property="Foreground" Value="#991B1B"/>
-                    </DataTrigger>
-                </DataTemplate.Triggers>
+                <Button Command="{Binding Toggle}" Margin="0,0,3,0" Focusable="False" Cursor="Hand"
+                        ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200" ToolTipService.ShowOnDisabled="True">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="cell" Background="#F4F4F5" CornerRadius="4" Padding="4,0,4,1"
+                                    BorderBrush="Transparent" BorderThickness="1">
+                                <TextBlock x:Name="text" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}"
+                                           FontSize="11.5" FontWeight="SemiBold" Foreground="#18181B"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="#A1A1AA"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Cursor" Value="Arrow"/>
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="Transparent"/>
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsOff}" Value="True">
+                                    <Setter TargetName="text" Property="Foreground" Value="#A1A1AA"/>
+                                    <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough"/>
+                                    <Setter TargetName="cell" Property="Background" Value="Transparent"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPartial}" Value="True">
+                                    <Setter TargetName="cell" Property="Background" Value="#FEF3C7"/>
+                                    <Setter TargetName="text" Property="Foreground" Value="#92400E"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                    <Setter TargetName="cell" Property="Background" Value="#FEE2E2"/>
+                                    <Setter TargetName="text" Property="Foreground" Value="#991B1B"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                    <Setter TargetName="cell" Property="BorderBrush" Value="#18181B"/>
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
             </DataTemplate>
 
             <!-- One plug-in. Same columns as the header above the list. -->
@@ -275,7 +297,11 @@
                         <DockPanel Grid.Column="5" LastChildFill="True" Margin="0,0,10,0">
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Background="Transparent"
                                         ToolTip="{Binding StatusToolTip}">
-                                <Border Style="{StaticResource BadgePending}" Visibility="{Binding AnyOff, Converter={StaticResource BoolToVis}}">
+                                <Border Style="{StaticResource BadgePending}" ToolTip="{Binding PendingToolTip}"
+                                        Visibility="{Binding HasChange, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="PENDING"/>
+                                </Border>
+                                <Border Style="{StaticResource BadgeOff}" Visibility="{Binding AnyOff, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="OFF"/>
                                 </Border>
                                 <Border Style="{StaticResource BadgeWarn}" Visibility="{Binding AnyPartial, Converter={StaticResource BoolToVis}}">
@@ -316,6 +342,7 @@
                 <RowDefinition Height="Auto"/> <!-- search and filters -->
                 <RowDefinition Height="Auto"/> <!-- Rhino versions -->
                 <RowDefinition Height="*"/>    <!-- list -->
+                <RowDefinition Height="Auto"/> <!-- report of the last Apply -->
                 <RowDefinition Height="Auto"/> <!-- footer -->
             </Grid.RowDefinitions>
 
@@ -487,15 +514,46 @@
                 </Grid>
             </Border>
 
-            <!-- Footer: notes, then what this version does -->
-            <Border Grid.Row="4" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,12,0,0"
+            <!-- Changes the last Apply could not make -->
+            <Border Grid.Row="4" Margin="16,10,16,0" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1"
+                    CornerRadius="8" Padding="12,8,8,8"
+                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" VerticalAlignment="Top"
+                            Command="{Binding DismissReport}" ToolTip="Close">
+                        <Path Data="M 0 0 L 8 8 M 8 0 L 0 8" Stroke="#92400E" StrokeThickness="1.5"/>
+                    </Button>
+                    <StackPanel>
+                        <TextBlock Text="{Binding ReportTitle}" Style="{StaticResource SectionTitle}" Foreground="#92400E"/>
+                        <ScrollViewer MaxHeight="76" VerticalScrollBarVisibility="Auto" Margin="0,3,0,0">
+                            <ItemsControl ItemsSource="{Binding ReportLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="#78350F" TextWrapping="Wrap"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Footer: notes and status, then the buttons (primary one in black, on the right).
+                 No IsDefault on Apply: Enter in the search box would run it. -->
+            <Border Grid.Row="5" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,12,0,0"
                     Padding="18,9,16,12">
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding RhinoNote}" Style="{StaticResource Note}"/>
-                    <TextBlock Text="{Binding ScanNote}" Style="{StaticResource Note}" ToolTip="{Binding ScanNoteToolTip}"/>
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
-                               Text="Read only for now: this version lists plug-ins and opens their examples. Turning plug-ins on and off comes in the next version."/>
-                </StackPanel>
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" MinWidth="104"
+                            Content="{Binding ApplyLabel}" Command="{Binding Apply}" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Write the pending changes. Markers in Program Files or ProgramData ask for administrator permission once."/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                            Content="Discard" Command="{Binding Discard}" ToolTip="Forget the pending changes"/>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding RhinoNote}" Style="{StaticResource Note}"/>
+                        <TextBlock Text="{Binding ScanNote}" Style="{StaticResource Note}" ToolTip="{Binding ScanNoteToolTip}"/>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
         </Grid>
     </Border>

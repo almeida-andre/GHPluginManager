@@ -62,87 +62,109 @@ namespace Grid.GhPluginManager.Core
     }
 
     /// <summary>
-    /// Applies staged changes: each operation runs as the current user first. Those denied for lack of rights (Program
-    /// Files, ProgramData) go to the elevator together, so the user sees at most one Windows prompt per Apply.
-    /// Phase 1 is read-only: nothing creates a ChangeRunner yet. Phase 2 passes the planner that turns a change into
-    /// a file operation (a .noN marker for a .gha, and the .rhp method that the Phase 0 experiment settles).
+    /// Applies staged changes. One change can be several operations (a marker per .gha, load protection per .rhp);
+    /// each runs as the current user first. File operations denied for lack of rights (Program Files, ProgramData) go
+    /// to the elevator together, so the user sees at most one Windows prompt per Apply. A change counts as done only
+    /// when all its operations succeeded.
     /// </summary>
     public sealed class ChangeRunner
     {
         readonly IElevator _elevator;
         readonly ChangeLog _log;
         readonly string _backupRoot;
-        readonly Func<StagedChange, FileOp> _plan;
+        readonly Func<StagedChange, IReadOnlyList<FileOp>> _plan;
         readonly Func<FileOp, string, OpResult> _execute;
+        readonly Func<StagedChange, string> _blocked;
 
-        /// <param name="plan">The operation for one change; null when there is nothing to do.</param>
-        /// <param name="execute">Runs one operation as the current user; FileOps.Execute unless a test replaces it.</param>
-        public ChangeRunner(IElevator elevator, ChangeLog log, string backupRoot, Func<StagedChange, FileOp> plan,
-            Func<FileOp, string, OpResult> execute = null)
+        /// <param name="plan">The operations for one change; empty when there is nothing to do.</param>
+        /// <param name="execute">Runs one operation as the current user.</param>
+        /// <param name="blocked">Why a change must wait (a running Rhino), or null.</param>
+        public ChangeRunner(IElevator elevator, ChangeLog log, string backupRoot, Func<StagedChange, IReadOnlyList<FileOp>> plan,
+            Func<FileOp, string, OpResult> execute = null, Func<StagedChange, string> blocked = null)
         {
             _elevator = elevator;
             _log = log;
             _backupRoot = backupRoot;
             _plan = plan;
             _execute = execute ?? FileOps.Execute;
+            _blocked = blocked ?? (_ => null);
+        }
+
+        sealed class Pending
+        {
+            public StagedChange Change;
+            public List<string> Errors = new List<string>();
         }
 
         public ApplyReport Apply(IEnumerable<StagedChange> changes)
         {
             string backupDir = Path.Combine(_backupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             var report = new ApplyReport();
-            var queued = new List<KeyValuePair<StagedChange, FileOp>>();
+            var all = new List<Pending>();
+            var queued = new List<KeyValuePair<Pending, FileOp>>();
 
             foreach (StagedChange change in changes)
             {
-                FileOp op = _plan(change);
-                if (op == null)
+                var p = new Pending { Change = change };
+                all.Add(p);
+                string blocked = _blocked(change);
+                if (blocked != null)
+                {
+                    p.Errors.Add(blocked);
                     continue;
-                OpResult result = _execute(op, backupDir);
-                if (result.NeedsAdmin)
-                    queued.Add(new KeyValuePair<StagedChange, FileOp>(change, op));
-                else
-                    Record(report, change, result, false);
+                }
+                foreach (FileOp op in _plan(change))
+                {
+                    OpResult result = _execute(op, backupDir);
+                    if (result.NeedsAdmin && !op.IsRegistry)
+                    {
+                        queued.Add(new KeyValuePair<Pending, FileOp>(p, op));
+                        continue;
+                    }
+                    _log?.Write(result, false);
+                    if (!result.Success)
+                        p.Errors.Add(result.Error);
+                }
             }
-            if (queued.Count == 0)
-                return report;
 
-            IReadOnlyList<OpResult> results;
-            try
+            if (queued.Count > 0)
             {
-                results = _elevator.Run(queued.Select(q => q.Value).ToList());
+                IReadOnlyList<OpResult> results = null;
+                string failure = null;
+                try
+                {
+                    results = _elevator.Run(queued.Select(q => q.Value).ToList());
+                }
+                catch (ElevationDeclinedException ex)
+                {
+                    report.AdminDeclined = true;
+                    failure = ex.Message;
+                }
+                catch (Exception ex)
+                {
+                    failure = "Could not run as administrator: " + ex.Message;
+                }
+                for (int i = 0; i < queued.Count; i++)
+                {
+                    Pending p = queued[i].Key;
+                    OpResult result = failure != null ? OpResult.Fail(queued[i].Value, failure)
+                        : i < results.Count && results[i] != null ? results[i]
+                        : OpResult.Fail(queued[i].Value, "The administrator step gave no result.");
+                    _log?.Write(result, true);
+                    if (!result.Success)
+                        p.Errors.Add(result.Error);
+                }
             }
-            catch (ElevationDeclinedException ex)
+
+            foreach (Pending p in all)
             {
-                report.AdminDeclined = true;
-                foreach (var q in queued)
-                    Record(report, q.Key, OpResult.Fail(q.Value, ex.Message), true);
-                return report;
-            }
-            catch (Exception ex)
-            {
-                foreach (var q in queued)
-                    Record(report, q.Key, OpResult.Fail(q.Value, "Could not run as administrator: " + ex.Message), true);
-                return report;
-            }
-            for (int i = 0; i < queued.Count; i++)
-            {
-                OpResult result = i < results.Count && results[i] != null
-                    ? results[i]
-                    : OpResult.Fail(queued[i].Value, "The administrator step gave no result.");
-                Record(report, queued[i].Key, result, true);
+                string label = p.Change.Entry.Name + " (Rhino " + p.Change.Rhino + ")";
+                if (p.Errors.Count == 0)
+                    report.Done.Add(label);
+                else
+                    report.Skipped.Add(label + ": " + string.Join("; ", p.Errors.Distinct()));
             }
             return report;
-        }
-
-        void Record(ApplyReport report, StagedChange change, OpResult result, bool admin)
-        {
-            _log?.Write(result, admin);
-            string label = change.Entry.Name + " (Rhino " + change.Rhino + ")";
-            if (result.Success)
-                report.Done.Add(label);
-            else
-                report.Skipped.Add(label + ": " + result.Error);
         }
     }
 }

@@ -34,7 +34,8 @@ namespace Grid.GhPluginManager.Sandbox
 
         public MachineHost Host(IReadOnlyList<int> running = null) =>
             new MachineHost(Paths, Registry, f => _versions.TryGetValue(f, out string v) ? v : null,
-                () => running ?? new int[0], new ProfileStore(Path.Combine(Dir, "profiles.json")));
+                () => running ?? new int[0], new ProfileStore(Path.Combine(Dir, "profiles.json")), Registry, null,
+                Path.Combine(Dir, "data"));
 
         string RhinoDir(int major) => Path.Combine(Dir, @"Program Files\Rhino " + major);
 
@@ -72,6 +73,9 @@ namespace Grid.GhPluginManager.Sandbox
             // Turned off in Rhino 9 by a marker next to both framework copies; partly off for Bowerbird.
             Touch(Paths.PackagesRoot, @"9.0\Heron\0.5.2\Heron.no9");
             Touch(Paths.PackagesRoot, @"9.0\Bowerbird\2.12.0.0\net8.0\Bowerbird.no9");
+            // Biomorpher was off in 0.7.0; the update to 0.7.1 came without the marker.
+            Touch(Paths.PackagesRoot, @"9.0\Biomorpher\0.7.0\Biomorpher.gha");
+            Touch(Paths.PackagesRoot, @"9.0\Biomorpher\0.7.0\Biomorpher.no9");
 
             // Grasshopper Libraries (every Rhino reads it)
             Library(@"Ankylosaurus\Ankylosaurus.gha", "1.1.0.3");
@@ -107,6 +111,8 @@ namespace Grid.GhPluginManager.Sandbox
             Rhp(RegHive.LocalMachine, 7, "7a1f5e2b-1c3d-4e5f-8a9b-0c1d2e3f4a5b", "MKS BEAM", beam, 1, 0, null);
             string d5 = Write(Path.Combine(Paths.RhiFolder(7), @"D5LiveSync\D5Conv.rhp"));
             Rhp(RegHive.CurrentUser, 7, "e0d5e210-02f6-4ee9-a2b0-1675e225d958", "D5 Live Sync for Rhino", d5, 1, 0, "https://www.d5render.com");
+            // Turned off in Rhino 7's Options › Plug-ins.
+            Registry.Set(RegHive.CurrentUser, RhpRecord.ProtectionKey(7, "e0d5e210-02f6-4ee9-a2b0-1675e225d958"), ("LoadProtection", "2"));
             string grc = Write(Path.Combine(Dir, @"Users\andre\OneDrive\GRC-PanelStudio\dist\GrcPanelStudio.rhp"), "0.1.0.0");
             Write(Path.Combine(Dir, @"Users\andre\OneDrive\GRC-PanelStudio\dist\samples\panel-grid.3dm"));
             Rhp(RegHive.CurrentUser, 9, "a4c0d2e7-3b9f-4e21-8f6a-5c1d7b2e9a30", "GrcPanelStudio", grc, 1, 0, "https://github.com/almeida-andre/GRC-PanelStudio/releases");

@@ -2,48 +2,151 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows.Input;
 using Grid.GhPluginManager.Core;
 
 namespace Grid.GhPluginManager.UI
 {
-    /// <summary>One Rhino version of a row: "9", greyed and struck through when the plug-in is off there.</summary>
-    public sealed class RhinoCell
+    /// <summary>
+    /// One Rhino version of a row: "9", greyed and struck through when the plug-in is off there. Clicking it stages
+    /// the opposite (a black outline until Apply).
+    /// </summary>
+    public sealed class RhinoCell : ObservableObject
     {
-        public RhinoCell(int rhino, PluginState state, string marker)
+        readonly PluginRow _row;
+        readonly string _marker;
+
+        public RhinoCell(PluginRow row, int rhino, PluginState state, string marker)
         {
+            _row = row;
             Rhino = rhino;
             State = state;
-            ToolTip = "Rhino " + rhino + ": " + Describe(state, marker);
+            _marker = marker;
+            Toggle = new RelayCommand(_ => _row.Toggle(Rhino), _ => CanToggle);
         }
 
         public int Rhino { get; }
-        public PluginState State { get; }
-        public string Text => Rhino.ToString();
-        public string ToolTip { get; }
-        public bool IsOff => State == PluginState.Off;
-        public bool IsPartial => State == PluginState.Partial;
-        public bool IsMissing => State == PluginState.Missing;
 
-        static string Describe(PluginState state, string marker)
+        /// <summary>The state on disk.</summary>
+        public PluginState State { get; }
+
+        public string Text => Rhino.ToString();
+        public bool CanToggle => _row.Entry.CanToggle(Rhino);
+        public bool? Pending => _row.PendingFor(Rhino);
+        public bool IsPending => Pending.HasValue;
+        public bool IsOff => Pending.HasValue ? !Pending.Value : State == PluginState.Off;
+        public bool IsPartial => !Pending.HasValue && State == PluginState.Partial;
+        public bool IsMissing => State == PluginState.Missing;
+        public ICommand Toggle { get; }
+
+        public string ToolTip
         {
-            switch (state)
+            get
             {
-                case PluginState.Off: return "off (" + marker + " marker next to every .gha)";
-                case PluginState.Partial: return "partly off (" + marker + " next to some of its .gha files)";
+                string text = "Rhino " + Rhino + ": " + Describe();
+                if (Pending.HasValue)
+                    return text + "\nPending: " + _row.Describe(Rhino) + "\nClick again to undo. Nothing is written until Apply.";
+                if (CanToggle)
+                    return text + "\nClick to turn it " + (State == PluginState.On ? "off" : "on") + " (written when you click Apply).";
+                return text;
+            }
+        }
+
+        /// <summary>The state on disk in words.</summary>
+        public string Describe()
+        {
+            bool rhp = _row.Entry.Rhps.Any(r => r.Rhino == Rhino);
+            bool gha = _row.Entry.GhaFiles.Count > 0;
+            string how = gha && rhp ? _marker + " markers and Rhino's plug-in setting"
+                : rhp ? "Rhino's plug-in setting (Options › Plug-ins)"
+                : _marker + " marker next to every .gha";
+            switch (State)
+            {
+                case PluginState.Off: return "off (" + how + ")";
+                case PluginState.Partial: return "partly off (only some parts are off: " + how + ")";
                 case PluginState.Missing: return "registered, but the file is not on disk";
                 default: return "loads";
             }
         }
+
+        public void Changed()
+        {
+            Raise(nameof(Pending));
+            Raise(nameof(IsPending));
+            Raise(nameof(IsOff));
+            Raise(nameof(IsPartial));
+            Raise(nameof(ToolTip));
+        }
     }
 
-    /// <summary>One plug-in in the list. Read-only in this version.</summary>
+    /// <summary>One plug-in in the list, with the on/off changes staged for it (one per Rhino version).</summary>
     public sealed class PluginRow : ObservableObject
     {
-        public PluginRow(PluginEntry entry, IReadOnlyList<RhinoInstall> installs)
+        readonly SortedDictionary<int, bool> _pending = new SortedDictionary<int, bool>();
+        readonly Func<StagedChange, string> _describe;
+        readonly Action _changed;
+
+        /// <param name="describe">What Apply will do for a change (the planner).</param>
+        /// <param name="changed">Called after each stage or unstage (the window recounts).</param>
+        public PluginRow(PluginEntry entry, IReadOnlyList<RhinoInstall> installs, Func<StagedChange, string> describe = null,
+            Action changed = null)
         {
             Entry = entry;
-            Cells = entry.States.Select(s => new RhinoCell(s.Key, s.Value,
+            _describe = describe ?? (c => "turn " + (c.TurnOn ? "on" : "off"));
+            _changed = changed ?? (() => { });
+            Cells = entry.States.Select(s => new RhinoCell(this, s.Key, s.Value,
                 installs.FirstOrDefault(i => i.Major == s.Key)?.MarkerExtension ?? ".no" + s.Key)).ToList();
+        }
+
+        public bool HasChange => _pending.Count > 0;
+
+        public bool? PendingFor(int rhino) => _pending.TryGetValue(rhino, out bool on) ? on : (bool?)null;
+
+        public IEnumerable<StagedChange> Changes => _pending.Select(p => new StagedChange(Entry, p.Key, p.Value));
+
+        public string Describe(int rhino) =>
+            _pending.TryGetValue(rhino, out bool on) ? _describe(new StagedChange(Entry, rhino, on)) : null;
+
+        public string PendingToolTip => HasChange ? string.Join("\n", _pending.Keys.Select(Describe)) : null;
+
+        /// <summary>Click on a Rhino cell: undo its pending change, or stage the opposite of what is on disk.</summary>
+        public void Toggle(int rhino)
+        {
+            if (_pending.ContainsKey(rhino))
+                Unstage(rhino);
+            else if (Entry.CanToggle(rhino))
+                Stage(rhino, Entry.States[rhino] != PluginState.On);
+        }
+
+        /// <summary>Stages on or off for one Rhino; nothing when that is already the state on disk.</summary>
+        public void Stage(int rhino, bool on)
+        {
+            if (!Entry.CanToggle(rhino))
+                return;
+            PluginState disk = Entry.States[rhino];
+            if (on && disk == PluginState.On || !on && disk == PluginState.Off)
+                _pending.Remove(rhino);
+            else
+                _pending[rhino] = on;
+            Notify();
+        }
+
+        public void Unstage(int? rhino = null)
+        {
+            if (rhino.HasValue)
+                _pending.Remove(rhino.Value);
+            else
+                _pending.Clear();
+            Notify();
+        }
+
+        void Notify()
+        {
+            foreach (RhinoCell c in Cells)
+                c.Changed();
+            Raise(nameof(HasChange));
+            Raise(nameof(PendingToolTip));
+            _changed();
         }
 
         public PluginEntry Entry { get; }
@@ -56,6 +159,7 @@ namespace Grid.GhPluginManager.UI
         public bool IsYak => Entry.Origin == PluginOrigin.Yak;
 
         public bool AnyOff => Entry.States.Values.Any(s => s == PluginState.Off);
+        public bool IsOffBeforeUpdate => Entry.OffBeforeUpdate.Count > 0;
         public bool AnyPartial => Entry.States.Values.Any(s => s == PluginState.Partial);
         public bool AnyMissing => Entry.States.Values.Any(s => s == PluginState.Missing);
         public bool IsDuplicate => Entry.Duplicates.Count > 0;
@@ -127,7 +231,7 @@ namespace Grid.GhPluginManager.UI
             get
             {
                 var lines = new List<string>();
-                lines.AddRange(Cells.Where(c => c.State != PluginState.On).Select(c => c.ToolTip));
+                lines.AddRange(Cells.Where(c => c.State != PluginState.On).Select(c => "Rhino " + c.Rhino + ": " + c.Describe()));
                 lines.AddRange(Entry.Duplicates.Select(d => "Duplicate: " + d));
                 lines.AddRange(Entry.Notes);
                 if (Entry.Markers.Count > 0)

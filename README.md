@@ -3,16 +3,33 @@
 A desktop app (WPF, .NET Framework 4.8) that lists the Rhino `.rhp` and Grasshopper `.gha` plug-ins on this computer,
 for each installed Rhino (7, 8, 9), before Rhino starts. It is the Rhino sibling of the GRID Add-in Manager for Revit.
 
-**Phase 1 (this version) is read-only.** It shows:
+It shows:
 
-- every plug-in and the Rhino versions that load it, struck through where a `.noN` marker turns it off;
+- every plug-in and the Rhino versions that load it, struck through where it is off;
 - where it came from: Package Manager (Yak), copied by hand, a vendor installer, or McNeel;
 - the active package version, older versions left on disk, and an `.rhp` that Rhino registered from an older copy;
 - duplicates (the same `.gha` name loaded twice by one Rhino) and registered `.rhp` files that are gone;
 - example files (`.gh`, `.ghx`, `.3dm`) and folders named example / sample / demo / tutorial / exercise, with a button
   that opens the folder.
 
-Turning plug-ins on and off comes in Phase 2.
+## Turning plug-ins on and off
+
+Click a Rhino version in a row ("7", "9") to stage the opposite state; **Apply** writes all pending changes, **Discard**
+forgets them. Changes take effect the next time Rhino starts.
+
+| Part | Off | On | Proven |
+|---|---|---|---|
+| `.gha` | creates `X.no6` / `X.no8` / `X.no9` next to every `.gha` of the plug-in (for that Rhino) | deletes that marker | Rhino 9.1: Heron skipped with the marker, loaded without it |
+| `.rhp` | `HKCU\SOFTWARE\McNeel\Rhinoceros\<v>.0\Global Options\Plug-ins\<guid>` `LoadProtection` = `"2"` (what Options › Plug-ins writes) | removes the value | Rhino 9.1: not loaded, not even by one of its commands |
+
+- Nothing is moved, renamed or deleted except markers. The app's markers contain the text `Grid.GhPluginManager`; it
+  asks before deleting a marker another tool wrote (Cigarra, for example).
+- `.rhp` changes wait while that Rhino is running: Rhino writes its plug-in settings when it closes. Markers apply anyway.
+- Markers in Program Files or ProgramData ask for administrator permission once per Apply. The elevated copy only
+  creates or deletes `.noN` files next to an existing `.gha` (`Core/PathGuard.cs`).
+- When a Yak update brings a turned-off package back on (the new version folder has no marker), the window stages it
+  off again; you still click Apply.
+- Every change is logged in `%LOCALAPPDATA%\Grid\GhPluginManager\changes.log`; deleted markers are copied to `backup\`.
 
 ## Where it looks
 
@@ -47,7 +64,7 @@ $env:DOTNET_CLI_UI_LANGUAGE='en'; .\build.ps1 -NoInstall -Tests -Sandbox
 ```
 src/GhPluginManager/Core   scanners, model, generic file/elevation code (no WPF; compiled into the tests)
 src/GhPluginManager/UI     the window (also drawn by the sandbox)
-src/GhPluginManager/App    entry point, --scan-report, ProcessElevator (Phase 2)
+src/GhPluginManager/App    entry point, --scan-report, --apply (the elevated copy), ProcessElevator
 tests/                     xUnit, net8.0-windows, Core files linked
 sandbox/                   the window on a fake computer; --snapshot FOLDER, --real FOLDER
 ```

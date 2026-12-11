@@ -75,6 +75,23 @@ namespace Grid.GhPluginManager.Core
         /// <summary>"HKCU", "HKLM" or "HKCU+HKLM".</summary>
         public string Hive { get; set; }
 
+        /// <summary>
+        /// Global Options\Plug-ins\&lt;guid&gt;\LoadProtection (a string): "2" = Rhino does not load it (what Options ›
+        /// Plug-ins writes when you disable one), "1" = load without asking, null = Rhino's default. "3" seen on Rhino
+        /// 7/8, meaning not tested (likely "ask").
+        /// </summary>
+        public string LoadProtection { get; set; }
+
+        public const string Disabled = "2";
+
+        public bool IsDisabled => LoadProtection == Disabled;
+
+        /// <summary>The key under HKCU that holds LoadProtection for this plug-in and Rhino version.</summary>
+        public static string ProtectionKey(int rhino, string guid) =>
+            @"SOFTWARE\McNeel\Rhinoceros\" + rhino + @".0\Global Options\Plug-ins\" + guid;
+
+        public string ProtectionKeyPath => ProtectionKey(Rhino, Guid);
+
         public static string LoadModeLabel(int? mode)
         {
             switch (mode)
@@ -144,6 +161,21 @@ namespace Grid.GhPluginManager.Core
         public List<string> Duplicates { get; } = new List<string>();
 
         public ExampleSet Examples { get; set; } = ExampleSet.None;
+
+        /// <summary>
+        /// Rhinos where a Yak package is on only because an update brought a new version folder without the marker the
+        /// older version had. The window stages it off again (the user still clicks Apply).
+        /// </summary>
+        public SortedSet<int> OffBeforeUpdate { get; } = new SortedSet<int>();
+
+        /// <summary>Something here can be turned on or off: a .gha or a registered .rhp whose file is on disk.</summary>
+        public bool CanToggle(int rhino) =>
+            States.TryGetValue(rhino, out PluginState s) && s != PluginState.Missing
+            && (GhaFiles.Count > 0 || Rhps.Any(r => r.Rhino == rhino));
+
+        /// <summary>On, Off or Partial from the parts that can be switched: each .gha (its marker) and each .rhp.</summary>
+        public static PluginState Combine(int offCount, int total) =>
+            offCount == 0 ? PluginState.On : offCount >= total ? PluginState.Off : PluginState.Partial;
 
         public IReadOnlyList<int> Rhinos => States.Keys.ToList();
 

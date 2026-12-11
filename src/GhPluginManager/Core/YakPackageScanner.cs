@@ -176,6 +176,19 @@ namespace Grid.GhPluginManager.Core
             entry.States[install.Major] = entry.GhaFiles.Count > 0
                 ? GhaScanner.StateOf(entry.GhaFiles, install.MarkerExtension)
                 : PluginState.On;
+
+            // Turned off, then updated: the new version folder came without the marker the old one has.
+            if (entry.GhaFiles.Count > 0 && entry.States[install.Major] == PluginState.On)
+            {
+                string offIn = old.FirstOrDefault(v => SafeFilesRecursive(Path.Combine(packageDir, v))
+                    .Any(f => f.EndsWith(".gha", StringComparison.OrdinalIgnoreCase)
+                              && File.Exists(Path.ChangeExtension(f, install.MarkerExtension))));
+                if (offIn != null)
+                {
+                    entry.OffBeforeUpdate.Add(install.Major);
+                    entry.Notes.Add("Was off in version " + offIn + "; the update to " + active + " turned it back on.");
+                }
+            }
             return entry;
         }
 

@@ -42,9 +42,18 @@ namespace Grid.GhPluginManager.Core
                     FileName = full,
                     FileExists = full != null && File.Exists(full),
                     Hive = pair.Value,
+                    LoadProtection = ReadProtection(registry, install.Major, pair.Key),
                 });
             }
             return records;
+        }
+
+        /// <summary>LoadProtection as text ("2" = disabled), HKCU first, then HKLM; null when not set.</summary>
+        static string ReadProtection(IRegistryReader registry, int rhino, string guid)
+        {
+            object value = Read(registry, RhpRecord.ProtectionKey(rhino, guid), "LoadProtection");
+            string text = value?.ToString().Trim();
+            return string.IsNullOrEmpty(text) ? null : text;
         }
 
         /// <summary>HKCU first, then HKLM.</summary>

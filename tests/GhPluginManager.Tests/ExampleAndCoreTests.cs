@@ -110,7 +110,11 @@ namespace Grid.GhPluginManager.Tests
             using (var t = new TempTree())
             {
                 string path = OpsFile.NewPath(t.Dir);
-                var ops = new List<FileOp> { new FileOp(OpKind.Rename, @"C:\a\X.rhp", @"C:\a\X.rhp.disabled"), new FileOp(OpKind.Delete, @"C:\a\X.no9") };
+                var ops = new List<FileOp>
+                {
+                    new FileOp(OpKind.Rename, @"C:\a\X.rhp", @"C:\a\X.rhp.disabled"), new FileOp(OpKind.Delete, @"C:\a\X.no9"),
+                    new FileOp(OpKind.CreateMarker, @"C:\a\Y.no8"),
+                };
                 OpsFile.Write(path, ops);
                 List<FileOp> back = OpsFile.Read(path);
                 Assert.True(OpsFile.IsValidOpsPath(path));
@@ -128,7 +132,7 @@ namespace Grid.GhPluginManager.Tests
             {
                 var elevator = new FakeElevator();
                 var runner = new ChangeRunner(elevator, new ChangeLog(Path.Combine(t.Dir, "changes.log")), Path.Combine(t.Dir, "backup"),
-                    c => new FileOp(OpKind.Delete, c.Entry.Key),
+                    c => new[] { new FileOp(OpKind.Delete, c.Entry.Key) },
                     (op, backup) => op.Source.StartsWith("admin") ? OpResult.Denied(op) : OpResult.Ok(op));
 
                 ApplyReport report = runner.Apply(new[]

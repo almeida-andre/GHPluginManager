@@ -13,7 +13,7 @@ namespace Grid.GhPluginManager.UI
 
     public enum OriginFilter { ThirdParty, All, Yak, Manual, Installer, McNeel }
 
-    public enum StateFilter { Any, On, Off, Examples, Attention }
+    public enum StateFilter { Any, On, Off, Pending, Examples, Attention }
 
     public sealed class Option<T>
     {
@@ -65,7 +65,10 @@ namespace Grid.GhPluginManager.UI
         }
     }
 
-    /// <summary>The window: scan, filters, list. Read-only in this version (no switches, no Apply).</summary>
+    /// <summary>
+    /// The window: scan, filters, list. Clicking a Rhino cell only stages a change; Apply writes them all (markers next
+    /// to the .gha files, Rhino's per-user setting for the .rhp files), with at most one administrator prompt.
+    /// </summary>
     public sealed class MainViewModel : ObservableObject
     {
         readonly IPluginHost _host;
@@ -76,6 +79,9 @@ namespace Grid.GhPluginManager.UI
         Option<StateFilter> _stateOption;
         string _sortKey = "Name";
         bool _sortDescending;
+        string _status;
+        string _reportTitle;
+        bool _batch;
 
         public MainViewModel(IPluginHost host)
         {
@@ -94,6 +100,7 @@ namespace Grid.GhPluginManager.UI
                 new Option<StateFilter>(StateFilter.Any, "Any state"),
                 new Option<StateFilter>(StateFilter.On, "On"),
                 new Option<StateFilter>(StateFilter.Off, "Off or partly off"),
+                new Option<StateFilter>(StateFilter.Pending, "Pending changes"),
                 new Option<StateFilter>(StateFilter.Examples, "Has examples"),
                 new Option<StateFilter>(StateFilter.Attention, "Needs attention"),
             };
@@ -103,8 +110,46 @@ namespace Grid.GhPluginManager.UI
             Shown.Filter = o => Matches((PluginRow)o);
             Refresh = new RelayCommand(_ => Load());
             Sort = new RelayCommand(p => SortBy((string)p));
+            Apply = new RelayCommand(_ => ApplyChanges(), _ => PendingCount > 0);
+            Discard = new RelayCommand(_ => DiscardChanges(), _ => PendingCount > 0);
+            DismissReport = new RelayCommand(_ => ReportTitle = null);
             Load();
         }
+
+        /// <summary>
+        /// Asks the user to confirm (the window shows a message box; the sandbox and tests answer yes). Used before
+        /// deleting markers that another tool wrote.
+        /// </summary>
+        public Func<string, bool> Confirm { get; set; } = _ => true;
+
+        public ICommand Apply { get; }
+        public ICommand Discard { get; }
+        public ICommand DismissReport { get; }
+
+        public int PendingCount => Rows.Sum(r => r.Changes.Count());
+
+        public string ApplyLabel => PendingCount > 0 ? "Apply (" + PendingCount + ")" : "Apply";
+
+        public string Status
+        {
+            get => _status;
+            private set => Set(ref _status, value);
+        }
+
+        /// <summary>Changes the last Apply could not make, one line each.</summary>
+        public ObservableCollection<string> ReportLines { get; } = new ObservableCollection<string>();
+
+        public string ReportTitle
+        {
+            get => _reportTitle;
+            private set
+            {
+                if (Set(ref _reportTitle, value))
+                    Raise(nameof(HasReport));
+            }
+        }
+
+        public bool HasReport => _reportTitle != null;
 
         public ObservableCollection<PluginRow> Rows { get; } = new ObservableCollection<PluginRow>();
         public ObservableCollection<RhinoChip> Rhinos { get; } = new ObservableCollection<RhinoChip>();
@@ -196,8 +241,22 @@ namespace Grid.GhPluginManager.UI
             HashSet<int> chosen = new HashSet<int>(Rhinos.Where(c => c.IsChecked).Select(c => c.Rhino));
             _scan = _host.Scan();
             Rows.Clear();
+            _batch = true;
             foreach (PluginEntry e in _scan.Entries)
-                Rows.Add(new PluginRow(e, _scan.Installs));
+            {
+                var row = new PluginRow(e, _scan.Installs, c => _host.Planner?.Describe(c), StagedChanged);
+                // A package update brought back a plug-in the user had turned off: stage it off again.
+                foreach (int rhino in e.OffBeforeUpdate)
+                    row.Stage(rhino, false);
+                Rows.Add(row);
+            }
+            _batch = false;
+            int restaged = Rows.Count(r => r.IsOffBeforeUpdate && r.HasChange);
+            Status = restaged > 0
+                ? restaged + (restaged == 1 ? " package was" : " packages were") + " turned off before an update brought "
+                  + (restaged == 1 ? "it" : "them") + " back on. Staged off again: review, then Apply."
+                : "Click a Rhino version in a row to turn the plug-in on or off there. Nothing is written until you click Apply.";
+            RaiseCounts();
 
             Rhinos.Clear();
             foreach (int rhino in RhinoInstall.Supported)
@@ -220,7 +279,7 @@ namespace Grid.GhPluginManager.UI
             IReadOnlyList<int> running = _host.RunningRhinos();
             RhinoNote = running.Count == 0 ? null
                 : (running.Contains(0) ? "Rhino" : "Rhino " + string.Join(", ", running.Where(r => r > 0))) + " is running. "
-                  + "What is listed is what is on disk; a running Rhino keeps what it loaded at start.";
+                  + "Changes take effect the next time it starts; .rhp changes wait until it is closed.";
             Raise(nameof(ScanNote));
             Raise(nameof(ScanNoteToolTip));
             Raise(nameof(RhinoNote));
@@ -287,10 +346,90 @@ namespace Grid.GhPluginManager.UI
             {
                 case StateFilter.On: if (!states.Any(s => s == PluginState.On)) return false; break;
                 case StateFilter.Off: if (!states.Any(s => s == PluginState.Off || s == PluginState.Partial)) return false; break;
+                case StateFilter.Pending: if (!r.HasChange) return false; break;
                 case StateFilter.Examples: if (!r.HasExamples) return false; break;
                 case StateFilter.Attention: if (!r.NeedsAttention) return false; break;
             }
             return TextFilter.Matches(_search, e.Name, e.Authors, e.Location, e.YakName, e.Description, e.Guid);
+        }
+
+        void StagedChanged()
+        {
+            if (_batch)
+                return;
+            RaiseCounts();
+            if (_stateOption.Value == StateFilter.Pending)
+                Update();
+        }
+
+        void RaiseCounts()
+        {
+            Raise(nameof(PendingCount));
+            Raise(nameof(ApplyLabel));
+            CommandManager.InvalidateRequerySuggested();
+        }
+
+        void DiscardChanges()
+        {
+            _batch = true;
+            foreach (PluginRow r in Rows)
+                r.Unstage();
+            _batch = false;
+            RaiseCounts();
+            Update();
+            Status = "Pending changes discarded.";
+        }
+
+        void ApplyChanges()
+        {
+            List<StagedChange> changes = Rows.SelectMany(r => r.Changes).ToList();
+            if (changes.Count == 0)
+                return;
+
+            List<string> foreign = changes.Where(c => c.TurnOn).SelectMany(c => _host.Planner.ForeignMarkers(c)).ToList();
+            if (foreign.Count > 0 && !Confirm(
+                    "Turning these on deletes " + foreign.Count + (foreign.Count == 1 ? " marker" : " markers")
+                    + " that another tool (or a person) created, for example Cigarra:\n\n"
+                    + string.Join("\n", foreign.Take(8).Select(System.IO.Path.GetFileName))
+                    + (foreign.Count > 8 ? "\n… and " + (foreign.Count - 8) + " more" : "") + "\n\nDelete them?"))
+            {
+                Status = "Nothing applied.";
+                return;
+            }
+
+            ApplyReport report;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                report = _host.Apply(changes);
+            }
+            catch (Exception ex)
+            {
+                Status = "Apply failed: " + ex.Message;
+                return;
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+
+            // Changes that were skipped stay staged, so the user can try again (or Discard).
+            var retry = changes.Where(c => report.Skipped.Any(s => s.StartsWith(c.Entry.Name + " (Rhino " + c.Rhino + "):", StringComparison.Ordinal)))
+                .Select(c => new { c.Entry.Key, c.Rhino, c.TurnOn }).ToList();
+            Load();
+            _batch = true;
+            foreach (var r in retry)
+                Rows.FirstOrDefault(x => x.Entry.Key == r.Key)?.Stage(r.Rhino, r.TurnOn);
+            _batch = false;
+            RaiseCounts();
+            Update();
+
+            ReportLines.Clear();
+            foreach (string line in report.Skipped)
+                ReportLines.Add(line);
+            ReportTitle = report.Skipped.Count == 0 ? null : "NOT APPLIED (" + report.Skipped.Count + ")";
+            Status = report.Summary + (report.Skipped.Count > 0 ? " The skipped changes are still pending." : "")
+                     + (report.Done.Count > 0 ? " They take effect the next time Rhino starts." : "");
         }
 
         void Update()

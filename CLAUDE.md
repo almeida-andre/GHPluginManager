@@ -13,11 +13,14 @@ here. User docs and folder layout: `README.md`. Plan: `~\.claude\plans\assim-com
 
 ## Rules
 
-- **Phase 1 is read-only.** Nothing writes outside `%LOCALAPPDATA%` / `%APPDATA%\Grid\GhPluginManager`.
-  `ChangeRunner` and `ProcessElevator` are not wired yet; Phase 2 adds the planner and a strict `PathGuard`
-  (only `.noN` markers next to an existing `.gha`, or the `.rhp` method the Phase 0 experiment settles).
-- Core and UI hold no Rhino types. Registry access goes through `IRegistryReader` (`WindowsRegistry`, `MemoryRegistry`).
-- Never write Rhino's own files (`settings-Scheme__*.xml`, registry) without Phase 0 proof, and only with Rhino closed.
+- **What the app may change (Phase 2):** `.noN` markers next to a `.gha` (`ChangePlanner`), and the HKCU value
+  `...\<v>.0\Global Options\Plug-ins\<guid>\LoadProtection` ("2" = off, removed = on). Nothing else of Rhino's:
+  never `settings-Scheme__*.xml`, never `Plug-Ins\<guid>\LoadMode`, never rename or delete a `.gha`/`.rhp`.
+- `.rhp` changes are refused while that Rhino runs (Rhino writes its plug-in settings when it closes).
+- Anything elevated goes through `Core/PathGuard.cs`: only create/delete a small `.no6`–`.no9` next to an existing
+  `.gha`, full local path, no links. Registry operations never run elevated (another account's HKCU).
+- Core and UI hold no Rhino types. Registry access goes through `IRegistryReader` / `IRegistryWriter`
+  (`WindowsRegistry`, `MemoryRegistry`).
 - Files the app writes: `AtomicFile.TempFor` then `AtomicFile.ReplaceWith`.
 - No NuGet runtime DLLs. UI text in English, house style in `UI/Theme.xaml`.
 

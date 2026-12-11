@@ -13,6 +13,8 @@ namespace Grid.GhPluginManager.UI
         {
             InitializeComponent();
             DataContext = vm;
+            vm.Confirm = text => MessageBox.Show(this, text, "GH Plug-in Manager", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
             InputBindings.Add(new KeyBinding(new RelayCommand(_ => { Search.Focus(); Search.SelectAll(); }), Key.F, ModifierKeys.Control));
             InputBindings.Add(new KeyBinding(vm.Refresh, Key.F5, ModifierKeys.None));
         }

@@ -15,6 +15,12 @@ namespace Grid.GhPluginManager.Core
         IReadOnlyList<int> RunningRhinos();
 
         ProfileStore Profiles { get; }
+
+        /// <summary>Turns staged changes into operations (set by <see cref="Scan"/>).</summary>
+        ChangePlanner Planner { get; }
+
+        /// <summary>Writes the changes: markers as the user (one administrator prompt for the rest), .rhp settings in HKCU.</summary>
+        ApplyReport Apply(IReadOnlyList<StagedChange> changes);
     }
 
     /// <summary>Where the app keeps its own files.</summary>
@@ -42,24 +48,64 @@ namespace Grid.GhPluginManager.Core
         readonly IRegistryReader _registry;
         readonly Func<string, string> _fileVersion;
         readonly Func<IReadOnlyList<int>> _running;
+        readonly IRegistryWriter _writer;
+        readonly IElevator _elevator;
+        readonly string _dataFolder;
 
+        /// <param name="writer">HKCU writes (.rhp load protection).</param>
+        /// <param name="elevator">Runs denied file operations as administrator.</param>
+        /// <param name="dataFolder">Holds changes.log and backup\ (the app's LocalData folder unless the sandbox moves it).</param>
         public MachineHost(PluginPaths paths, IRegistryReader registry, Func<string, string> fileVersion,
-            Func<IReadOnlyList<int>> running, ProfileStore profiles)
+            Func<IReadOnlyList<int>> running, ProfileStore profiles, IRegistryWriter writer, IElevator elevator, string dataFolder)
         {
             _paths = paths;
             _registry = registry;
             _fileVersion = fileVersion;
             _running = running;
             Profiles = profiles;
+            _writer = writer;
+            _elevator = elevator;
+            _dataFolder = dataFolder;
         }
 
-        public static MachineHost ForThisMachine() =>
-            new MachineHost(PluginPaths.ForThisMachine(), new WindowsRegistry(), FileVersionOf, RunningRhinoVersions,
-                new ProfileStore(AppPaths.ProfilesFile));
+        /// <param name="elevator">The App's ProcessElevator (Core holds no process code).</param>
+        public static MachineHost ForThisMachine(IElevator elevator = null)
+        {
+            var registry = new WindowsRegistry();
+            return new MachineHost(PluginPaths.ForThisMachine(), registry, FileVersionOf, RunningRhinoVersions,
+                new ProfileStore(AppPaths.ProfilesFile), registry, elevator, AppPaths.LocalData);
+        }
 
         public ProfileStore Profiles { get; }
 
-        public ScanResult Scan() => PluginScanner.Scan(_paths, _registry, _fileVersion);
+        public ChangePlanner Planner { get; private set; }
+
+        public ScanResult Scan()
+        {
+            ScanResult scan = PluginScanner.Scan(_paths, _registry, _fileVersion);
+            Planner = new ChangePlanner(scan.Installs, _writer);
+            return scan;
+        }
+
+        public ApplyReport Apply(IReadOnlyList<StagedChange> changes)
+        {
+            if (Planner == null)
+                Scan();
+            IReadOnlyList<int> running = _running();
+            var runner = new ChangeRunner(_elevator ?? new NoElevator(), new ChangeLog(Path.Combine(_dataFolder, "changes.log")),
+                Path.Combine(_dataFolder, "backup"), Planner.Plan, Planner.Execute,
+                c => ChangePlanner.TouchesRhp(c) && (running.Contains(c.Rhino) || running.Contains(0))
+                    ? "Rhino " + c.Rhino + " is running. Close it first: Rhino writes its plug-in settings when it closes."
+                    : null);
+            return runner.Apply(changes);
+        }
+
+        /// <summary>Used when no elevator is given (tests): administrator steps fail with a clear reason.</summary>
+        sealed class NoElevator : IElevator
+        {
+            public IReadOnlyList<OpResult> Run(IReadOnlyList<FileOp> ops) =>
+                ops.Select(op => OpResult.Fail(op, "Needs administrator rights.")).ToList();
+        }
 
         public IReadOnlyList<int> RunningRhinos() => _running();
 
