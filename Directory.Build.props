@@ -1,0 +1,24 @@
+<Project>
+  <!-- Shared by every project here: the app, the tests and the sandbox. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AppName>Grid.GhPluginManager</AppName>
+    <!-- Version of the app (and, later, of the installer). -->
+    <Version>0.1.0</Version>
+    <Company>GRID</Company>
+    <!-- Build output goes outside the source folder: the source sits in OneDrive, which would upload thousands of
+         obj/bin files and can lock them mid-build. -->
+    <BuildRoot Condition="'$(BuildRoot)' == ''">$(LOCALAPPDATA)\RhinoPlugins\build\$(AppName)\</BuildRoot>
+    <BaseIntermediateOutputPath>$(BuildRoot)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(BuildRoot)bin\$(MSBuildProjectName)\</BaseOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BuildTime</_Parameter1>
+      <_Parameter2>$([System.DateTime]::Now.ToString("yyyy-MM-dd HH:mm:ss"))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

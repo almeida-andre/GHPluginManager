@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    GRID GH Plug-in Manager: the desktop app (Grid.GhPluginManager.exe). It runs without Rhino.
+    net48 because .NET Framework 4.8 is part of Windows 10 and 11: nothing else to install.
+    Core = files, registry and logic (no WPF, covered by tests). UI = the window (also drawn by the sandbox).
+    App = entry point. No NuGet packages.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Grid.GhPluginManager</AssemblyName>
+    <RootNamespace>Grid.GhPluginManager</RootNamespace>
+    <StartupObject>Grid.GhPluginManager.App.Program</StartupObject>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- 64-bit on 64-bit Windows: the real Program Files and the 64-bit registry view. -->
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>App\AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>App\app.manifest</ApplicationManifest>
+    <OutputPath>$(BaseOutputPath)$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Product>GRID GH Plug-in Manager</Product>
+    <Description>Lists Rhino and Grasshopper plug-ins per Rhino version, before Rhino starts.</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

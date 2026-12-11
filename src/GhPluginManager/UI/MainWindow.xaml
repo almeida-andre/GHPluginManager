@@ -1,0 +1,502 @@
+<Window x:Class="Grid.GhPluginManager.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Grid.GhPluginManager.UI"
+        Title="GRID GH Plug-in Manager"
+        Width="1280" Height="800" MinWidth="1100" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResizeWithGrip"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="True"
+        FontFamily="Aptos, Segoe UI"
+        FontSize="13"
+        Foreground="#18181B">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <ui:TextToVisibilityConverter x:Key="TextToVis"/>
+
+            <!-- Text that disappears while empty (notes in the footer) -->
+            <Style x:Key="Note" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11.5"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Foreground" Value="#B45309"/>
+                <Setter Property="Margin" Value="0,0,0,2"/>
+                <Style.Triggers>
+                    <Trigger Property="Text" Value="">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                    </Trigger>
+                    <Trigger Property="Text" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Rhino version chip: white, black when chosen -->
+            <Style x:Key="Chip" TargetType="ToggleButton">
+                <Setter Property="Height" Value="26"/>
+                <Setter Property="MinWidth" Value="44"/>
+                <Setter Property="Margin" Value="0,0,6,6"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                <Setter Property="ToolTipService.InitialShowDelay" Value="300"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="bd" Background="White" BorderBrush="{StaticResource LineStrong}"
+                                    BorderThickness="1" CornerRadius="13" Padding="10,0">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource Hover}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="#111111"/>
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="#111111"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Small status labels in the list -->
+            <Style x:Key="Badge" TargetType="Border">
+                <Setter Property="CornerRadius" Value="4"/>
+                <Setter Property="Padding" Value="5,1,5,2"/>
+                <Setter Property="Margin" Value="0,0,4,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="TextElement.FontSize" Value="9.5"/>
+                <Setter Property="TextElement.FontWeight" Value="Bold"/>
+                <Setter Property="ToolTipService.InitialShowDelay" Value="200"/>
+            </Style>
+            <Style x:Key="BadgePending" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#18181B"/>
+                <Setter Property="TextElement.Foreground" Value="White"/>
+            </Style>
+            <Style x:Key="BadgeWarn" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#FEF3C7"/>
+                <Setter Property="TextElement.Foreground" Value="#92400E"/>
+            </Style>
+            <Style x:Key="BadgeError" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#FEE2E2"/>
+                <Setter Property="TextElement.Foreground" Value="#991B1B"/>
+            </Style>
+
+            <!-- Column title: click to sort -->
+            <Style x:Key="ColumnHeader" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="ToolTip" Value="Sort"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="Transparent" Padding="0,6">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- List row container: grey on hover; the checked colour comes from the row template -->
+            <Style x:Key="PluginItem" TargetType="ListBoxItem">
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="bd" Background="Transparent">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource Hover}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="Cell" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="Margin" Value="0,0,10,0"/>
+            </Style>
+            <Style x:Key="CellMuted" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                <Setter Property="FontSize" Value="12"/>
+            </Style>
+
+            <!-- Grey label (the type: GH, Rhino) -->
+            <Style x:Key="BadgeTag" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#F4F4F5"/>
+                <Setter Property="TextElement.Foreground" Value="#52525B"/>
+            </Style>
+            <Style x:Key="BadgeInfo" TargetType="Border" BasedOn="{StaticResource Badge}">
+                <Setter Property="Background" Value="#E0F2FE"/>
+                <Setter Property="TextElement.Foreground" Value="#075985"/>
+            </Style>
+
+            <!-- Icon on a 24 x 24 grid, drawn at 18 px -->
+            <Style x:Key="Icon24" TargetType="Viewbox">
+                <Setter Property="Width" Value="18"/>
+                <Setter Property="Height" Value="18"/>
+            </Style>
+
+            <!-- Examples button in a row: small, outlined, folder icon and the count -->
+            <Style x:Key="ExamplesButton" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Height" Value="22"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="ToolTipService.InitialShowDelay" Value="300"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bd" Background="White" BorderBrush="{StaticResource LineStrong}" BorderThickness="1"
+                                    CornerRadius="5" Padding="6,0,8,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Viewbox Width="13" Height="13" Margin="0,0,5,0">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Style="{StaticResource IconPath}" StrokeThickness="2"
+                                                  Data="M 3 6.5 L 3 18.5 L 21 18.5 L 21 8.5 L 11.5 8.5 L 9.5 6 L 3 6 Z"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="11.5"/>
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource Hover}"/>
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="#A1A1AA"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- One Rhino version in a row: black when it loads there, struck through when off -->
+            <DataTemplate x:Key="RhinoCellTemplate">
+                <Border x:Name="cell" Background="#F4F4F5" CornerRadius="4" Padding="5,1,5,2" Margin="0,0,3,0"
+                        ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200">
+                    <TextBlock x:Name="text" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                               FontWeight="SemiBold" Foreground="#18181B"/>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsOff}" Value="True">
+                        <Setter TargetName="text" Property="Foreground" Value="#A1A1AA"/>
+                        <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough"/>
+                        <Setter TargetName="cell" Property="Background" Value="Transparent"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsPartial}" Value="True">
+                        <Setter TargetName="cell" Property="Background" Value="#FEF3C7"/>
+                        <Setter TargetName="text" Property="Foreground" Value="#92400E"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                        <Setter TargetName="cell" Property="Background" Value="#FEE2E2"/>
+                        <Setter TargetName="text" Property="Foreground" Value="#991B1B"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+
+            <!-- One plug-in. Same columns as the header above the list. -->
+            <DataTemplate x:Key="RowTemplate">
+                <Border Height="34" Padding="12,0,10,0" Background="Transparent" BorderBrush="#F0F0F2" BorderThickness="0,0,0,1">
+                    <Border.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Open folder" Click="OpenFolder_Click"/>
+                            <MenuItem Header="Open examples folder" Click="OpenExamples_Click" IsEnabled="{Binding HasExamples}"/>
+                            <MenuItem Header="Open website" Click="OpenWebsite_Click" IsEnabled="{Binding HasWebsite}"/>
+                            <Separator/>
+                            <MenuItem Header="Copy path" Click="CopyPath_Click"/>
+                            <MenuItem Header="Copy name" Click="CopyName_Click"/>
+                        </ContextMenu>
+                    </Border.ContextMenu>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5*"/>
+                            <ColumnDefinition Width="92"/>
+                            <ColumnDefinition Width="126"/>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="86"/>
+                            <ColumnDefinition Width="5*"/>
+                            <ColumnDefinition Width="104"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource Cell}" FontWeight="SemiBold"
+                                   ToolTip="{Binding NameToolTip}"/>
+                        <Border Grid.Column="1" Style="{StaticResource BadgeTag}" HorizontalAlignment="Left">
+                            <TextBlock Text="{Binding KindLabel}"/>
+                        </Border>
+                        <TextBlock Grid.Column="2" Text="{Binding OriginLabel}" ToolTip="{Binding OriginToolTip}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellMuted}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsYak}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Grid.Column="3" Text="{Binding Version}" Style="{StaticResource CellMuted}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="11.5" ToolTip="{Binding Version}"/>
+                        <ItemsControl Grid.Column="4" ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource RhinoCellTemplate}"
+                                      Focusable="False" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <!-- Status labels first, then the place (trimmed; full path in the tooltip) -->
+                        <DockPanel Grid.Column="5" LastChildFill="True" Margin="0,0,10,0">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Background="Transparent"
+                                        ToolTip="{Binding StatusToolTip}">
+                                <Border Style="{StaticResource BadgePending}" Visibility="{Binding AnyOff, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="OFF"/>
+                                </Border>
+                                <Border Style="{StaticResource BadgeWarn}" Visibility="{Binding AnyPartial, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="PARTLY OFF"/>
+                                </Border>
+                                <Border Style="{StaticResource BadgeError}" Visibility="{Binding AnyMissing, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="NO FILE"/>
+                                </Border>
+                                <Border Style="{StaticResource BadgeWarn}" Visibility="{Binding IsDuplicate, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="DUPLICATE"/>
+                                </Border>
+                                <Border Style="{StaticResource BadgeInfo}" Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="NOTE"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding LocationText}" Style="{StaticResource CellMuted}" Margin="0"
+                                       FontFamily="{StaticResource MonoFont}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding LocationToolTip}"/>
+                        </DockPanel>
+                        <Button Grid.Column="6" Style="{StaticResource ExamplesButton}" Content="{Binding ExamplesLabel}"
+                                Click="OpenExamples_Click" ToolTip="{Binding ExamplesToolTip}"
+                                Visibility="{Binding HasExamples, Converter={StaticResource BoolToVis}}"/>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <!-- Card; the outer margin leaves room for the shadow -->
+    <Border Margin="12" Background="{StaticResource CardBg}" CornerRadius="14"
+            BorderBrush="{StaticResource Line}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="3" Opacity="0.16" Color="#000000"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/> <!-- header -->
+                <RowDefinition Height="Auto"/> <!-- search and filters -->
+                <RowDefinition Height="Auto"/> <!-- Rhino versions -->
+                <RowDefinition Height="*"/>    <!-- list -->
+                <RowDefinition Height="Auto"/> <!-- footer -->
+            </Grid.RowDefinitions>
+
+            <!-- Header (drag to move the window) -->
+            <Border Grid.Row="0" Background="Transparent" Padding="18,10,10,9"
+                    BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Close" Click="Close_Click">
+                        <Path Data="M 0 0 L 9 9 M 9 0 L 0 9" Stroke="#52525B" StrokeThickness="1.6"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Minimize" Margin="0,0,4,0"
+                            Click="Minimize_Click">
+                        <Path Data="M 0 4.5 L 10 4.5" Stroke="#52525B" StrokeThickness="1.6"/>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="GH Plug-in Manager" FontWeight="Bold" FontSize="15"
+                                   FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center"/>
+                        <TextBlock Text="The Rhino and Grasshopper plug-ins on this computer, per Rhino version"
+                                   Style="{StaticResource MutedText}" Margin="12,1,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Search, type, origin, state; refresh on the right -->
+            <Grid Grid.Row="1" Margin="18,12,16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Column="0">
+                    <TextBox x:Name="Search" Height="28" Padding="27,0,24,0"
+                             Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Viewbox Width="15" Height="15" HorizontalAlignment="Left" Margin="8,0,0,0" IsHitTestVisible="False">
+                        <Canvas Width="24" Height="24">
+                            <Path Style="{StaticResource IconPath}" StrokeThickness="2"
+                                  Data="M 16.5 10 A 6.5 6.5 0 1 1 3.5 10 A 6.5 6.5 0 1 1 16.5 10 Z M 14.8 14.8 L 21 21"/>
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Style="{StaticResource Hint}" Tag="{Binding ElementName=Search}" Margin="28,0,0,0"
+                               Text="Search name, author or folder  (Ctrl+F)"/>
+                    <Button Style="{StaticResource SearchClear}" Tag="{Binding ElementName=Search}" Click="ClearSearch_Click"/>
+                </Grid>
+
+                <Border Grid.Column="1" Margin="12,0,0,0" Background="White" BorderBrush="{StaticResource Line}"
+                        BorderThickness="1" CornerRadius="8" Padding="2" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" GroupName="kind" Content="All" IsChecked="{Binding KindAll}"
+                                     ToolTip="Grasshopper and Rhino plug-ins"/>
+                        <RadioButton Style="{StaticResource Segment}" GroupName="kind" Content="Grasshopper" IsChecked="{Binding KindGha}"
+                                     ToolTip="Plug-ins with .gha files (Grasshopper components)"/>
+                        <RadioButton Style="{StaticResource Segment}" GroupName="kind" Content="Rhino" IsChecked="{Binding KindRhp}"
+                                     ToolTip="Plug-ins with .rhp files (Rhino commands, panels, file formats)"/>
+                    </StackPanel>
+                </Border>
+
+                <ComboBox Grid.Column="2" Width="196" Margin="10,0,0,0" VerticalAlignment="Center"
+                          ItemsSource="{Binding OriginOptions}" SelectedItem="{Binding OriginOption}"
+                          DisplayMemberPath="Label" ToolTip="Where the plug-ins came from"/>
+                <ComboBox Grid.Column="3" Width="170" Margin="10,0,0,0" VerticalAlignment="Center"
+                          ItemsSource="{Binding StateOptions}" SelectedItem="{Binding StateOption}"
+                          DisplayMemberPath="Label" ToolTip="Show only plug-ins in this state (in the Rhino versions chosen below)"/>
+
+                <Button Grid.Column="5" Style="{StaticResource ToolButton}" Command="{Binding Refresh}"
+                        ToolTip="Read the plug-in folders and the registry again (F5)">
+                    <Viewbox Style="{StaticResource Icon24}">
+                        <Canvas Width="24" Height="24">
+                            <Path Style="{StaticResource IconPath}" Data="M 19 12 A 7 7 0 1 1 16.95 7.05 M 17.5 3 L 17.5 7.5 L 13 7.5"/>
+                        </Canvas>
+                    </Viewbox>
+                </Button>
+            </Grid>
+
+            <!-- Rhino versions: none chosen = all -->
+            <DockPanel Grid.Row="2" Margin="18,12,16,8">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ShownText}" Style="{StaticResource MutedText}"
+                           VerticalAlignment="Top" Margin="0,5,0,0"/>
+                <TextBlock DockPanel.Dock="Left" Text="RHINO" Style="{StaticResource SectionTitle}"
+                           VerticalAlignment="Top" Margin="0,5,12,0"/>
+                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource Chip}" Content="All"
+                              FontWeight="SemiBold" IsChecked="{Binding AllRhinosShown}" VerticalAlignment="Top"
+                              ToolTip="Every Rhino version"/>
+                <ItemsControl ItemsSource="{Binding Rhinos}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ToggleButton x:Name="chip" Style="{StaticResource Chip}" IsChecked="{Binding IsChecked}"
+                                          ToolTip="{Binding ToolTip}" ToolTipService.ShowOnDisabled="True">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Count}" Margin="6,0,0,0" Opacity="0.6" FontSize="11"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                                    <Setter TargetName="chip" Property="Opacity" Value="0.45"/>
+                                    <Setter TargetName="chip" Property="IsEnabled" Value="False"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+
+            <!-- List (fills the space and scrolls by itself) -->
+            <Border Grid.Row="3" Margin="16,0,16,0" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    CornerRadius="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <!-- Column titles; right padding = row padding + scroll bar, so they line up -->
+                    <Border Background="#F7F7F8" CornerRadius="10,10,0,0" BorderBrush="{StaticResource Line}"
+                            BorderThickness="0,0,0,1" Padding="12,0,18,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="5*"/>
+                                <ColumnDefinition Width="92"/>
+                                <ColumnDefinition Width="126"/>
+                                <ColumnDefinition Width="112"/>
+                                <ColumnDefinition Width="86"/>
+                                <ColumnDefinition Width="5*"/>
+                                <ColumnDefinition Width="104"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Name">
+                                <TextBlock><Run Text="NAME"/><Run Text="{Binding Arrows[Name], Mode=OneWay}"/></TextBlock>
+                            </Button>
+                            <Button Grid.Column="1" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Kind">
+                                <TextBlock><Run Text="TYPE"/><Run Text="{Binding Arrows[Kind], Mode=OneWay}"/></TextBlock>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Origin">
+                                <TextBlock><Run Text="ORIGIN"/><Run Text="{Binding Arrows[Origin], Mode=OneWay}"/></TextBlock>
+                            </Button>
+                            <Button Grid.Column="3" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Version">
+                                <TextBlock><Run Text="VERSION"/><Run Text="{Binding Arrows[Version], Mode=OneWay}"/></TextBlock>
+                            </Button>
+                            <TextBlock Grid.Column="4" Text="RHINO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                       VerticalAlignment="Center"
+                                       ToolTip="Rhino versions that load it. Struck through: off there (a .noN marker next to its .gha files)"/>
+                            <TextBlock Grid.Column="5" Text="STATUS AND LOCATION" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="6" Style="{StaticResource ColumnHeader}" Command="{Binding Sort}" CommandParameter="Examples"
+                                    ToolTip="Example files (.gh, .ghx, .3dm) or an examples folder inside the plug-in's folder. Sort: most first">
+                                <TextBlock><Run Text="EXAMPLES"/><Run Text="{Binding Arrows[Examples], Mode=OneWay}"/></TextBlock>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <ListBox Grid.Row="1" x:Name="List" ItemsSource="{Binding Shown}"
+                             ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource PluginItem}"
+                             BorderThickness="0" Background="Transparent" Margin="0,0,0,4"
+                             ScrollViewer.VerticalScrollBarVisibility="Visible"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel"/>
+                    <TextBlock Grid.Row="1" Text="{Binding EmptyText}" Style="{StaticResource MutedText}" FontSize="13"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+            </Border>
+
+            <!-- Footer: notes, then what this version does -->
+            <Border Grid.Row="4" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,12,0,0"
+                    Padding="18,9,16,12">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding RhinoNote}" Style="{StaticResource Note}"/>
+                    <TextBlock Text="{Binding ScanNote}" Style="{StaticResource Note}" ToolTip="{Binding ScanNoteToolTip}"/>
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                               Text="Read only for now: this version lists plug-ins and opens their examples. Turning plug-ins on and off comes in the next version."/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

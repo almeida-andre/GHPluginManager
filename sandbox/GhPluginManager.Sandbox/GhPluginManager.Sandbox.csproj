@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The app's real window on a fake computer (FakeMachine: temp folders and a fake registry). Compiles the same Core
+    and UI files by link. Run with no arguments to open the window; with the snapshot option and a folder it saves
+    one picture per scenario and exits (see Program.cs; build.ps1 -Sandbox does this).
+    No double hyphen anywhere in this comment: XML comments cannot contain one, and the build breaks.
+  -->
+  <PropertyGroup>
+    <!-- Exe, not WinExe: the snapshot output shows in the terminal. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Grid.GhPluginManager</RootNamespace>
+    <DefineConstants>$(DefineConstants);SANDBOX</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\GhPluginManager\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\GhPluginManager\UI\**\*.cs" Link="UI\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Page Include="..\..\src\GhPluginManager\UI\**\*.xaml" Link="UI\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

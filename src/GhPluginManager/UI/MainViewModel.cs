@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
+using System.Windows.Data;
+using System.Windows.Input;
+using Grid.GhPluginManager.Core;
+
+namespace Grid.GhPluginManager.UI
+{
+    public enum KindFilter { All, Gha, Rhp }
+
+    public enum OriginFilter { ThirdParty, All, Yak, Manual, Installer, McNeel }
+
+    public enum StateFilter { Any, On, Off, Examples, Attention }
+
+    public sealed class Option<T>
+    {
+        public Option(T value, string label)
+        {
+            Value = value;
+            Label = label;
+        }
+
+        public T Value { get; }
+        public string Label { get; }
+
+        /// <summary>The theme's combo box shows the selected item's text, not DisplayMemberPath.</summary>
+        public override string ToString() => Label;
+    }
+
+    /// <summary>A Rhino version chip: choose it to show only the plug-ins that Rhino loads. None chosen = all.</summary>
+    public sealed class RhinoChip : ObservableObject
+    {
+        readonly Action _changed;
+        bool _isChecked;
+
+        public RhinoChip(int rhino, RhinoInstall install, int count, Action changed)
+        {
+            Rhino = rhino;
+            Install = install;
+            Count = count;
+            _changed = changed;
+        }
+
+        public int Rhino { get; }
+        public RhinoInstall Install { get; }
+        public int Count { get; }
+        public bool IsInstalled => Install != null;
+        public string Label => "Rhino " + Rhino;
+
+        public string ToolTip => Install != null
+            ? "Rhino " + Install.Version + " — " + Install.InstallDir + "\nGrasshopper skips X.gha when X" + Install.MarkerExtension + " is next to it."
+            : "Rhino " + Rhino + " is not installed on this computer.";
+
+        public bool IsChecked
+        {
+            get => _isChecked;
+            set
+            {
+                if (Set(ref _isChecked, value))
+                    _changed();
+            }
+        }
+    }
+
+    /// <summary>The window: scan, filters, list. Read-only in this version (no switches, no Apply).</summary>
+    public sealed class MainViewModel : ObservableObject
+    {
+        readonly IPluginHost _host;
+        ScanResult _scan;
+        string _search = "";
+        KindFilter _kind = KindFilter.All;
+        Option<OriginFilter> _originOption;
+        Option<StateFilter> _stateOption;
+        string _sortKey = "Name";
+        bool _sortDescending;
+
+        public MainViewModel(IPluginHost host)
+        {
+            _host = host;
+            OriginOptions = new[]
+            {
+                new Option<OriginFilter>(OriginFilter.ThirdParty, "Third-party (not McNeel)"),
+                new Option<OriginFilter>(OriginFilter.All, "Every origin"),
+                new Option<OriginFilter>(OriginFilter.Yak, "Package Manager"),
+                new Option<OriginFilter>(OriginFilter.Manual, "Copied by hand"),
+                new Option<OriginFilter>(OriginFilter.Installer, "Vendor installer"),
+                new Option<OriginFilter>(OriginFilter.McNeel, "McNeel (ships with Rhino)"),
+            };
+            StateOptions = new[]
+            {
+                new Option<StateFilter>(StateFilter.Any, "Any state"),
+                new Option<StateFilter>(StateFilter.On, "On"),
+                new Option<StateFilter>(StateFilter.Off, "Off or partly off"),
+                new Option<StateFilter>(StateFilter.Examples, "Has examples"),
+                new Option<StateFilter>(StateFilter.Attention, "Needs attention"),
+            };
+            _originOption = OriginOptions[0];
+            _stateOption = StateOptions[0];
+            Shown = CollectionViewSource.GetDefaultView(Rows);
+            Shown.Filter = o => Matches((PluginRow)o);
+            Refresh = new RelayCommand(_ => Load());
+            Sort = new RelayCommand(p => SortBy((string)p));
+            Load();
+        }
+
+        public ObservableCollection<PluginRow> Rows { get; } = new ObservableCollection<PluginRow>();
+        public ObservableCollection<RhinoChip> Rhinos { get; } = new ObservableCollection<RhinoChip>();
+        public ICollectionView Shown { get; }
+
+        public IReadOnlyList<Option<OriginFilter>> OriginOptions { get; }
+        public IReadOnlyList<Option<StateFilter>> StateOptions { get; }
+
+        public ICommand Refresh { get; }
+        public ICommand Sort { get; }
+
+        public string Search
+        {
+            get => _search;
+            set
+            {
+                if (Set(ref _search, value ?? ""))
+                    Update();
+            }
+        }
+
+        public KindFilter Kind
+        {
+            get => _kind;
+            set
+            {
+                if (Set(ref _kind, value))
+                {
+                    Raise(nameof(KindAll));
+                    Raise(nameof(KindGha));
+                    Raise(nameof(KindRhp));
+                    Update();
+                }
+            }
+        }
+
+        // Segment buttons bind to these (a radio button needs one bool each).
+        public bool KindAll { get => _kind == KindFilter.All; set { if (value) Kind = KindFilter.All; } }
+        public bool KindGha { get => _kind == KindFilter.Gha; set { if (value) Kind = KindFilter.Gha; } }
+        public bool KindRhp { get => _kind == KindFilter.Rhp; set { if (value) Kind = KindFilter.Rhp; } }
+
+        public Option<OriginFilter> OriginOption
+        {
+            get => _originOption;
+            set
+            {
+                if (value != null && Set(ref _originOption, value))
+                    Update();
+            }
+        }
+
+        public Option<StateFilter> StateOption
+        {
+            get => _stateOption;
+            set
+            {
+                if (value != null && Set(ref _stateOption, value))
+                    Update();
+            }
+        }
+
+        public bool AllRhinosShown
+        {
+            get => Rhinos.All(c => !c.IsChecked);
+            set
+            {
+                if (!value)
+                    return;
+                foreach (RhinoChip c in Rhinos)
+                    c.IsChecked = false;
+                Raise(nameof(AllRhinosShown));
+            }
+        }
+
+        public string ShownText { get; private set; }
+        public string EmptyText { get; private set; }
+        public bool IsEmpty { get; private set; }
+        public string ScanNote { get; private set; }
+        public string ScanNoteToolTip { get; private set; }
+        public string RhinoNote { get; private set; }
+
+        /// <summary>"▲" or "▼" after the sorted column's title.</summary>
+        public IReadOnlyDictionary<string, string> Arrows =>
+            new[] { "Name", "Kind", "Origin", "Version", "Examples" }
+                .ToDictionary(k => k, k => k == _sortKey ? (_sortDescending ? " ▼" : " ▲") : "");
+
+        void Load()
+        {
+            HashSet<int> chosen = new HashSet<int>(Rhinos.Where(c => c.IsChecked).Select(c => c.Rhino));
+            _scan = _host.Scan();
+            Rows.Clear();
+            foreach (PluginEntry e in _scan.Entries)
+                Rows.Add(new PluginRow(e, _scan.Installs));
+
+            Rhinos.Clear();
+            foreach (int rhino in RhinoInstall.Supported)
+            {
+                RhinoInstall install = _scan.Installs.FirstOrDefault(i => i.Major == rhino);
+                int count = Rows.Count(r => r.Entry.States.ContainsKey(rhino) && r.Entry.Origin != PluginOrigin.McNeel);
+                Rhinos.Add(new RhinoChip(rhino, install, count, () =>
+                {
+                    Raise(nameof(AllRhinosShown));
+                    Update();
+                }));
+            }
+            foreach (RhinoChip c in Rhinos.Where(c => chosen.Contains(c.Rhino)))
+                c.IsChecked = true;
+
+            ScanNote = _scan.Problems.Count == 0 ? null
+                : _scan.Problems.Count == 1 ? _scan.Problems[0]
+                : _scan.Problems.Count + " things could not be read (point here for the list).";
+            ScanNoteToolTip = _scan.Problems.Count > 1 ? string.Join("\n", _scan.Problems) : null;
+            IReadOnlyList<int> running = _host.RunningRhinos();
+            RhinoNote = running.Count == 0 ? null
+                : (running.Contains(0) ? "Rhino" : "Rhino " + string.Join(", ", running.Where(r => r > 0))) + " is running. "
+                  + "What is listed is what is on disk; a running Rhino keeps what it loaded at start.";
+            Raise(nameof(ScanNote));
+            Raise(nameof(ScanNoteToolTip));
+            Raise(nameof(RhinoNote));
+            Raise(nameof(AllRhinosShown));
+            ApplySort();
+            Update();
+        }
+
+        void SortBy(string key)
+        {
+            _sortDescending = key == _sortKey ? !_sortDescending : key == "Examples";
+            _sortKey = key;
+            ApplySort();
+            Raise(nameof(Arrows));
+        }
+
+        void ApplySort()
+        {
+            Func<PluginRow, object> by;
+            switch (_sortKey)
+            {
+                case "Kind": by = r => r.KindLabel; break;
+                case "Origin": by = r => r.OriginLabel; break;
+                case "Version": by = r => r.Version; break;
+                case "Examples": by = r => r.ExampleCount; break;
+                default: by = r => r.Name; break;
+            }
+            List<PluginRow> sorted = (_sortDescending
+                    ? Rows.OrderByDescending(by).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                    : Rows.OrderBy(by).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+                .ThenBy(r => r.Entry.RhinoLabel).ToList();
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                int at = Rows.IndexOf(sorted[i]);
+                if (at != i)
+                    Rows.Move(at, i);
+            }
+        }
+
+        IReadOnlyCollection<int> ChosenRhinos()
+        {
+            List<int> chosen = Rhinos.Where(c => c.IsChecked).Select(c => c.Rhino).ToList();
+            return chosen.Count > 0 ? chosen : (IReadOnlyCollection<int>)RhinoInstall.Supported;
+        }
+
+        bool Matches(PluginRow r)
+        {
+            PluginEntry e = r.Entry;
+            IReadOnlyCollection<int> rhinos = ChosenRhinos();
+            if (!e.States.Keys.Any(rhinos.Contains))
+                return false;
+            if (_kind == KindFilter.Gha && !e.IsGrasshopper || _kind == KindFilter.Rhp && !e.HasRhp)
+                return false;
+            switch (_originOption.Value)
+            {
+                case OriginFilter.ThirdParty: if (e.Origin == PluginOrigin.McNeel) return false; break;
+                case OriginFilter.Yak: if (e.Origin != PluginOrigin.Yak) return false; break;
+                case OriginFilter.Manual: if (e.Origin != PluginOrigin.Manual) return false; break;
+                case OriginFilter.Installer: if (e.Origin != PluginOrigin.Installer) return false; break;
+                case OriginFilter.McNeel: if (e.Origin != PluginOrigin.McNeel) return false; break;
+            }
+            var states = e.States.Where(s => rhinos.Contains(s.Key)).Select(s => s.Value).ToList();
+            switch (_stateOption.Value)
+            {
+                case StateFilter.On: if (!states.Any(s => s == PluginState.On)) return false; break;
+                case StateFilter.Off: if (!states.Any(s => s == PluginState.Off || s == PluginState.Partial)) return false; break;
+                case StateFilter.Examples: if (!r.HasExamples) return false; break;
+                case StateFilter.Attention: if (!r.NeedsAttention) return false; break;
+            }
+            return TextFilter.Matches(_search, e.Name, e.Authors, e.Location, e.YakName, e.Description, e.Guid);
+        }
+
+        void Update()
+        {
+            Shown.Refresh();
+            int shown = Shown.Cast<PluginRow>().Count();
+            int examples = Shown.Cast<PluginRow>().Count(r => r.HasExamples);
+            int total = Rows.Count(r => r.Entry.Origin != PluginOrigin.McNeel);
+            ShownText = shown + (shown == 1 ? " plug-in" : " plug-ins") + " shown · " + examples + " with examples · "
+                        + total + " third-party in all";
+            IsEmpty = shown == 0;
+            EmptyText = Rows.Count == 0 ? "No plug-ins found." : "Nothing matches the search and filters.";
+            Raise(nameof(ShownText));
+            Raise(nameof(IsEmpty));
+            Raise(nameof(EmptyText));
+        }
+    }
+}

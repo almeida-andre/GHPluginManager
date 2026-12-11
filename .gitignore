@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+# Installer output (published as GitHub release assets, not committed)
+dist/
+# Sandbox pictures and scan reports, if saved here by hand
+snapshots/
+*.tsv
