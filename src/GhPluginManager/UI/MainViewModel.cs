@@ -125,8 +125,9 @@ namespace Grid.GhPluginManager.UI
             _showProfiles = Profiles.Count > 0;
             Load();
             // At most once a day on its own: only names not asked in the last 24 hours.
+            // Queued, not called: before Application.Run there is no SynchronizationContext to bring the answer back to.
             if (_host.Updates != null && _host.Updates.AnyStale(YakNames()))
-                StartUpdateCheck(false);
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => StartUpdateCheck(false)));
         }
 
         bool _checking;
