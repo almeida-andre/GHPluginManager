@@ -3,6 +3,8 @@
 A desktop app (WPF, .NET Framework 4.8) that lists the Rhino `.rhp` and Grasshopper `.gha` plug-ins on this computer,
 for each installed Rhino (7, 8, 9), before Rhino starts. It is the Rhino sibling of the GRID Add-in Manager for Revit.
 
+![The GH Plug-in Manager window](docs/window.png)
+
 It shows:
 
 - every plug-in and the Rhino versions that load it, struck through where it is off;
