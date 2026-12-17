@@ -113,3 +113,7 @@ src/GhPluginManager/App    entry point, --scan-report, --apply (the elevated cop
 tests/                     xUnit, net8.0-windows, Core files linked
 sandbox/                   the window on a fake computer; --snapshot FOLDER, --real FOLDER
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
